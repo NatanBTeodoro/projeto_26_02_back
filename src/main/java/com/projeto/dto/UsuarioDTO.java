@@ -19,14 +19,13 @@ public final class UsuarioDTO {
 	public record Create(
 			@NotBlank(message = "Informe o nome") @Size(max = 120) String nome,
 			@NotBlank(message = "Informe o e-mail") @Email(message = "Informe um e-mail válido") @Size(max = 255) String email,
-			String senha,
 			@NotNull(message = "Informe o perfil") Perfil perfil,
 			Long restauranteId,
 			List<Long> cargos,
 			List<AuthorityFuncao> authorities) {
 
-		public Create(String nome, String email, String senha, Perfil perfil, Long restauranteId) {
-			this(nome, email, senha, perfil, restauranteId, null, null);
+		public Create(String nome, String email, Perfil perfil, Long restauranteId) {
+			this(nome, email, perfil, restauranteId, null, null);
 		}
 	}
 

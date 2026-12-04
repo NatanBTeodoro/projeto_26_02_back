@@ -84,7 +84,7 @@ class UsuarioServiceCriarFuncaoTest {
 				convite,
 				"admin@admin.com");
 
-		service.criar(new UsuarioDTO.Create("Ana", "ana@casa.com", "Senha123!", Perfil.USUARIO, null));
+		service.criar(new UsuarioDTO.Create("Ana", "ana@casa.com", Perfil.USUARIO, null));
 
 		ArgumentCaptor<Usuario> captor = ArgumentCaptor.forClass(Usuario.class);
 		verify(funcaoPadrao).aplicar(captor.capture());
