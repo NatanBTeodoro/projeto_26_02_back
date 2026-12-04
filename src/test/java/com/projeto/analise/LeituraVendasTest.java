@@ -44,6 +44,18 @@ class LeituraVendasTest {
 		assertEquals(new BigDecimal("50.00"), resumo.coberturaDeCusto());
 	}
 
+	@Test
+	void precoAtualDoCardapioNaoAlteraAVendaJaPaga() {
+		Pedido pago = pedido(StatusPedido.PAGO, 2, "10.00");
+		pago.getItens().get(0).getProduto().setPrecoAtual(new BigDecimal("99.00"));
+		pago.getItens().get(0).getProduto().setCustoAtual(new BigDecimal("1.00"));
+
+		LeituraVendas.Resumo resumo = LeituraVendas.resumir(LeituraVendas.linhasAtivas(List.of(pago)));
+
+		assertEquals(new BigDecimal("20.00"), resumo.faturamentoTotal());
+		assertEquals(new BigDecimal("12.00"), resumo.lucroBruto());
+	}
+
 	private static Pedido pedido(StatusPedido status, int quantidade, String preco) {
 		Produto produto = new Produto();
 		produto.setId(1L);

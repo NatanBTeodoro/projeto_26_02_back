@@ -42,6 +42,7 @@ public class UsuarioService {
 	private final CargoRedeService cargoRede;
 	private final FuncaoAtribuicaoService funcoes;
 	private final Autorizacao autorizacao;
+	private final ConviteService convite;
 	private final String emailPrincipal;
 
 	public UsuarioService(
@@ -55,6 +56,7 @@ public class UsuarioService {
 			CargoRedeService cargoRede,
 			FuncaoAtribuicaoService funcoes,
 			Autorizacao autorizacao,
+			ConviteService convite,
 			@Value("${app.semente.email}") String emailPrincipal) {
 		this.usuarioRepository = usuarioRepository;
 		this.restauranteRepository = restauranteRepository;
@@ -66,6 +68,7 @@ public class UsuarioService {
 		this.cargoRede = cargoRede;
 		this.funcoes = funcoes;
 		this.autorizacao = autorizacao;
+		this.convite = convite;
 		this.emailPrincipal = emailPrincipal;
 	}
 
@@ -106,10 +109,11 @@ public class UsuarioService {
 		Usuario usuario = new Usuario();
 		usuario.setNome(nomeLivre(dto.nome().trim(), restaurante.getId(), null));
 		usuario.setEmail(email);
-		usuario.setSenhaHash(passwordEncoder.encode(dto.senha()));
+		usuario.setSenhaHash(passwordEncoder.encode(convite.senhaProvisoria()));
 		usuario.setPerfil(perfil);
 		usuario.setRestaurante(restaurante);
 		usuario.setAtivo(true);
+		usuario.setConvitePendente(true);
 		Usuario salvo = usuarioRepository.save(usuario);
 		if (dto.cargos() == null || dto.cargos().isEmpty()) {
 			funcaoPadrao.aplicar(salvo);
@@ -124,6 +128,7 @@ public class UsuarioService {
 					List.of(),
 					List.of()));
 		}
+		convite.abrir(salvo);
 		return UsuarioDTO.Response.de(salvo);
 	}
 
@@ -147,6 +152,7 @@ public class UsuarioService {
 			}
 		}
 		Usuario usuario = carregarGerivel(id);
+		boolean emailTrocado = false;
 		if (dto.nome() != null && !dto.nome().isBlank()) {
 			Long restauranteId = usuario.getRestaurante() == null ? null : usuario.getRestaurante().getId();
 			usuario.setNome(nomeLivre(dto.nome().trim(), restauranteId, usuario.getNome()));
@@ -158,7 +164,10 @@ public class UsuarioService {
 					.ifPresent(outro -> {
 						throw new RegraDeNegocioException("E-mail já cadastrado");
 					});
-			usuario.setEmail(email);
+			if (!email.equals(usuario.getEmail())) {
+				usuario.setEmail(email);
+				emailTrocado = true;
+			}
 		}
 		if (dto.ativo() != null) {
 			if (!dto.ativo() && usuario.getId().equals(escopo.usuario().getId())) {
@@ -183,7 +192,11 @@ public class UsuarioService {
 			usuario.setPerfil(perfilNovo);
 			usuario.setTokenAcesso(null);
 		}
-		return UsuarioDTO.Response.de(usuarioRepository.save(usuario));
+		Usuario salvo = usuarioRepository.save(usuario);
+		if (emailTrocado) {
+			convite.abrir(salvo);
+		}
+		return UsuarioDTO.Response.de(salvo);
 	}
 
 	@Transactional
@@ -226,9 +239,17 @@ public class UsuarioService {
 		} else {
 			throw new AccessDeniedException("Acesso negado");
 		}
+		if (alvo.isConvitePendente()) {
+			throw new RegraDeNegocioException("Esta conta ainda aguarda o código enviado ao e-mail.");
+		}
 		alvo.setSenhaHash(passwordEncoder.encode(dto.senhaNova()));
 		alvo.setTokenAcesso(null);
 		usuarioRepository.save(alvo);
+	}
+
+	@Transactional
+	public void reenviarConvite(Long id) {
+		convite.reenviar(carregarGerivel(id));
 	}
 
 	private Restaurante restauranteDoCadastro(Usuario atual, UsuarioDTO.Create dto) {

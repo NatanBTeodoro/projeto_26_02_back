@@ -50,6 +50,12 @@ public class UsuarioController {
 		return ResponseEntity.noContent().build();
 	}
 
+	@PostMapping("/{id}/convite")
+	public ResponseEntity<Void> reenviarConvite(@PathVariable Long id) {
+		usuarioService.reenviarConvite(id);
+		return ResponseEntity.noContent().build();
+	}
+
 	@PostMapping("/{id}/senha")
 	public ResponseEntity<Void> redefinirSenha(@PathVariable Long id, @Valid @RequestBody SenhaDTO.Redefinicao dto) {
 		usuarioService.redefinirSenha(id, dto);

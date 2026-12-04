@@ -1,6 +1,7 @@
 package com.projeto.service;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -47,6 +48,8 @@ class UsuarioServiceCriarFuncaoTest {
 	private FuncaoAtribuicaoService funcoes;
 	@Mock
 	private Autorizacao autorizacao;
+	@Mock
+	private ConviteService convite;
 
 	@Test
 	void criarAplicaOPacotePadraoNaContaNova() {
@@ -60,7 +63,8 @@ class UsuarioServiceCriarFuncaoTest {
 		when(escopo.usuario()).thenReturn(gestor);
 		when(usuarioRepository.existsByEmailIgnoreCase("ana@casa.com")).thenReturn(false);
 		when(usuarioRepository.nomesDoRestaurante(9L)).thenReturn(List.of());
-		when(passwordEncoder.encode("Senha123!")).thenReturn("hash");
+		when(passwordEncoder.encode(anyString())).thenReturn("hash");
+		when(convite.senhaProvisoria()).thenReturn("segredo");
 		when(usuarioRepository.save(any(Usuario.class))).thenAnswer(chamada -> {
 			Usuario salvo = chamada.getArgument(0);
 			salvo.setId(30L);
@@ -77,6 +81,7 @@ class UsuarioServiceCriarFuncaoTest {
 				cargoRede,
 				funcoes,
 				autorizacao,
+				convite,
 				"admin@admin.com");
 
 		service.criar(new UsuarioDTO.Create("Ana", "ana@casa.com", "Senha123!", Perfil.USUARIO, null));
@@ -87,5 +92,7 @@ class UsuarioServiceCriarFuncaoTest {
 		org.junit.jupiter.api.Assertions.assertEquals(30L, captor.getValue().getId());
 		org.junit.jupiter.api.Assertions.assertEquals(Perfil.USUARIO, captor.getValue().getPerfil());
 		org.junit.jupiter.api.Assertions.assertEquals(9L, captor.getValue().getRestaurante().getId());
+		org.junit.jupiter.api.Assertions.assertTrue(captor.getValue().isConvitePendente());
+		verify(convite).abrir(captor.getValue());
 	}
 }

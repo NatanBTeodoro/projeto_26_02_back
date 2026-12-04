@@ -208,6 +208,10 @@ public class PedidoService {
 		return responder(pedidoRepository.save(pedido));
 	}
 
+	static BigDecimal valorGravado(BigDecimal gravado, BigDecimal atual) {
+		return gravado == null ? atual : gravado;
+	}
+
 	static Map<Long, Integer> agrupar(List<PedidoDTO.ItemCreate> itens) {
 		Map<Long, Integer> quantidades = new LinkedHashMap<>();
 		for (PedidoDTO.ItemCreate item : itens) {
@@ -235,8 +239,8 @@ public class PedidoService {
 			linha.setPedido(pedido);
 			linha.setProduto(produto);
 			linha.setQuantidade(entrada.getValue());
-			linha.setPrecoUnitario(gravado == null ? produto.getPrecoAtual() : gravado.preco());
-			linha.setCustoUnitario(gravado == null ? produto.getCustoAtual() : gravado.custo());
+			linha.setPrecoUnitario(valorGravado(gravado == null ? null : gravado.preco(), produto.getPrecoAtual()));
+			linha.setCustoUnitario(valorGravado(gravado == null ? null : gravado.custo(), produto.getCustoAtual()));
 			pedido.getItens().add(linha);
 		}
 	}

@@ -36,6 +36,12 @@ public class TiUsuarioController {
 		return tiService.criarUsuario(dto);
 	}
 
+	@PostMapping("/{id}/convite")
+	public ResponseEntity<Void> reenviarConvite(@PathVariable Long id) {
+		tiService.reenviarUsuario(id);
+		return ResponseEntity.noContent().build();
+	}
+
 	@DeleteMapping("/{id}")
 	public ResponseEntity<Void> remover(@PathVariable Long id) {
 		tiService.removerUsuario(id);

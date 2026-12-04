@@ -33,6 +33,7 @@ public class TiService {
 	private final EscopoOperacao escopo;
 	private final FuncaoPadrao funcaoPadrao;
 	private final CargoRedeService cargoRede;
+	private final ConviteService convite;
 	private final String emailPrincipal;
 
 	public TiService(
@@ -43,6 +44,7 @@ public class TiService {
 			EscopoOperacao escopo,
 			FuncaoPadrao funcaoPadrao,
 			CargoRedeService cargoRede,
+			ConviteService convite,
 			@Value("${app.semente.email}") String emailPrincipal) {
 		this.usuarioRepository = usuarioRepository;
 		this.restauranteRepository = restauranteRepository;
@@ -51,6 +53,7 @@ public class TiService {
 		this.escopo = escopo;
 		this.funcaoPadrao = funcaoPadrao;
 		this.cargoRede = cargoRede;
+		this.convite = convite;
 		this.emailPrincipal = emailPrincipal;
 	}
 
@@ -71,12 +74,14 @@ public class TiService {
 		Usuario admin = new Usuario();
 		admin.setNome(nomeLivre(dto.nome().trim()));
 		admin.setEmail(email);
-		admin.setSenhaHash(passwordEncoder.encode(dto.senha()));
+		admin.setSenhaHash(passwordEncoder.encode(convite.senhaProvisoria()));
 		admin.setPerfil(Perfil.ADMINISTRADOR);
 		admin.setAtivo(true);
+		admin.setConvitePendente(true);
 		Usuario salvo = usuarioRepository.save(admin);
 		funcaoPadrao.aplicar(salvo);
 		cargoRede.garantirPadrao(salvo.getId());
+		convite.abrir(salvo);
 		return resposta(salvo);
 	}
 
@@ -151,11 +156,13 @@ public class TiService {
 		Usuario usuario = new Usuario();
 		usuario.setNome(nomeLivre(dto.nome().trim()));
 		usuario.setEmail(email);
-		usuario.setSenhaHash(passwordEncoder.encode(dto.senha()));
+		usuario.setSenhaHash(passwordEncoder.encode(convite.senhaProvisoria()));
 		usuario.setPerfil(Perfil.TI);
 		usuario.setAtivo(true);
+		usuario.setConvitePendente(true);
 		Usuario salvo = usuarioRepository.save(usuario);
 		funcaoPadrao.aplicar(salvo);
+		convite.abrir(salvo);
 		return respostaUsuario(salvo);
 	}
 
@@ -185,13 +192,31 @@ public class TiService {
 		usuarioRepository.delete(admin);
 	}
 
+	@Transactional
+	public void reenviarAdmin(Long id) {
+		exigirTi();
+		convite.reenviar(carregarAdmin(id));
+	}
+
+	@Transactional
+	public void reenviarUsuario(Long id) {
+		exigirTi();
+		Usuario usuario = usuarioRepository.findById(id)
+				.orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado"));
+		if (usuario.getPerfil() != Perfil.TI) {
+			throw new RegraDeNegocioException("Conta não é de TI");
+		}
+		convite.reenviar(usuario);
+	}
+
 	private TiDTO.UsuarioTi respostaUsuario(Usuario usuario) {
 		return new TiDTO.UsuarioTi(
 				usuario.getId(),
 				usuario.getNome(),
 				usuario.getEmail(),
 				usuario.isAtivo(),
-				ContaPrincipal.eh(usuario.getEmail(), emailPrincipal));
+				ContaPrincipal.eh(usuario.getEmail(), emailPrincipal),
+				usuario.isConvitePendente());
 	}
 
 	private TiDTO.Admin resposta(Usuario admin) {
@@ -200,7 +225,7 @@ public class TiService {
 				.map(restaurante -> new TiDTO.RestauranteResumo(
 						restaurante.getId(), restaurante.getNome(), restaurante.getStatus()))
 				.toList();
-		return new TiDTO.Admin(admin.getId(), admin.getNome(), admin.getEmail(), admin.isAtivo(), restaurantes);
+		return new TiDTO.Admin(admin.getId(), admin.getNome(), admin.getEmail(), admin.isAtivo(), restaurantes, admin.isConvitePendente());
 	}
 
 	private Usuario carregarAdmin(Long id) {

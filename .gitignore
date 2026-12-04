@@ -34,3 +34,5 @@ build/
 
 .env
 !.env.example
+render-BE/
+relatorio/

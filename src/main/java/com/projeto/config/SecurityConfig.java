@@ -84,6 +84,7 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 						.requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+						.requestMatchers(HttpMethod.POST, "/api/auth/convite/confirmar", "/api/auth/convite/reenviar").permitAll()
 						.requestMatchers("/api/ti/**").hasRole("TI")
 						.requestMatchers(HttpMethod.PUT, "/api/reclamacoes/**").hasAnyRole("TI", "ADMINISTRADOR")
 						.requestMatchers("/api/reclamacoes/**").hasAnyRole("TI", "ADMINISTRADOR", "GESTOR")

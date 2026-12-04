@@ -44,6 +44,11 @@ public class AuthService {
 	@Transactional
 	public UsuarioDTO.Sessao entrar(LoginRequest pedido) {
 		String email = Emails.normalizar(pedido.email());
+		usuarioRepository.findByEmailIgnoreCase(email)
+				.filter(Usuario::isConvitePendente)
+				.ifPresent(conta -> {
+					throw new RegraDeNegocioException("Confirme o acesso pelo código enviado ao e-mail.");
+				});
 		Authentication autenticado;
 		try {
 			autenticado = authenticationManager.authenticate(

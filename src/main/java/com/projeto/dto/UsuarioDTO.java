@@ -6,8 +6,6 @@ import com.projeto.entity.Usuario;
 import com.projeto.entity.enums.AuthorityFuncao;
 import com.projeto.entity.enums.Perfil;
 
-import com.projeto.util.SenhaValida;
-
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -21,7 +19,7 @@ public final class UsuarioDTO {
 	public record Create(
 			@NotBlank(message = "Informe o nome") @Size(max = 120) String nome,
 			@NotBlank(message = "Informe o e-mail") @Email(message = "Informe um e-mail válido") @Size(max = 255) String email,
-			@NotBlank(message = "Informe a senha") @SenhaValida String senha,
+			String senha,
 			@NotNull(message = "Informe o perfil") Perfil perfil,
 			Long restauranteId,
 			List<Long> cargos,
@@ -71,7 +69,8 @@ public final class UsuarioDTO {
 			Perfil perfil,
 			boolean ativo,
 			Long restauranteId,
-			String restauranteNome) {
+			String restauranteNome,
+			boolean convitePendente) {
 
 		public static Response de(Usuario usuario) {
 			Long restauranteId = usuario.getRestaurante() == null ? null : usuario.getRestaurante().getId();
@@ -83,7 +82,8 @@ public final class UsuarioDTO {
 					usuario.getPerfil(),
 					usuario.isAtivo(),
 					restauranteId,
-					restauranteNome);
+					restauranteNome,
+					usuario.isConvitePendente());
 		}
 	}
 }

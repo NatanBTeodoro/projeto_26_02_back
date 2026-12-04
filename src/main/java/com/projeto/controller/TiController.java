@@ -36,6 +36,12 @@ public class TiController {
 		return tiService.criar(dto);
 	}
 
+	@PostMapping("/{id}/convite")
+	public ResponseEntity<Void> reenviarConvite(@PathVariable Long id) {
+		tiService.reenviarAdmin(id);
+		return ResponseEntity.noContent().build();
+	}
+
 	@PostMapping("/{id}/inativar")
 	public TiDTO.Admin inativar(@PathVariable Long id) {
 		return tiService.inativar(id);

@@ -56,4 +56,7 @@ public class Usuario {
 
 	@Column(name = "token_acesso", length = 80)
 	private String tokenAcesso;
+
+	@Column(name = "convite_pendente", nullable = false)
+	private boolean convitePendente = false;
 }
