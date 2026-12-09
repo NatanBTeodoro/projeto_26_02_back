@@ -1,0 +1,293 @@
+================================================================================
+CÁLCULOS DE ANÁLISE — QUADRANTE (Menu Engineering)
+================================================================================
+Documento técnico do que o sistema calcula hoje, com fórmulas, base de dados
+e padrões/limiares atuais.
+
+Fuso padrão de “dia comercial”: America/Sao_Paulo.
+Base de vendas em todas as análises financeiras: somente pedidos com status PAGO.
+A data usada para filtrar o período é a data/hora de lançamento do pedido
+(dataHora), não a data de fechamento da comanda.
+
+
+--------------------------------------------------------------------------------
+1) PERÍODO DE CONSULTA
+--------------------------------------------------------------------------------
+Base
+  - Datas informadas pelo usuário (de / até), interpretadas no fuso
+    America/Sao_Paulo.
+  - Início inclusivo: 00:00:00 do dia "de".
+  - Fim exclusivo: 00:00:00 do dia seguinte a "até".
+
+Fórmulas
+  inicio(de)  = de às 00:00 no fuso SP  → Instant
+  fim(ate)    = (ate + 1 dia) às 00:00 no fuso SP  → Instant
+  período_anterior:
+    dias = (ate - de) + 1
+    ate_anterior = de - 1 dia
+    de_anterior  = ate_anterior - (dias - 1)
+
+Padrão atual
+  - Fuso fixo: America/Sao_Paulo.
+  - Período anterior = janela de mesmo tamanho, imediatamente antes.
+
+
+--------------------------------------------------------------------------------
+2) LEITURA DE VENDAS (base comum)
+--------------------------------------------------------------------------------
+Base
+  - Itens dos pedidos PAGO no período.
+  - Preço e custo unitários gravados no item (histórico da venda), não o preço/
+    custo atual do cardápio.
+
+Fórmulas (por linha de item)
+  receita_linha = preco_unitario × quantidade
+  custo_linha   = custo_unitario × quantidade   (só se custo existir)
+  lucro_linha   = (preco_unitario − custo_unitario) × quantidade
+
+Resumo agregado
+  faturamento_total     = soma de todas as receita_linha
+  faturamento_com_custo = soma das receita_linha que têm custo cadastrado
+  custo_bruto           = soma das custo_linha
+  lucro_bruto           = faturamento_com_custo − custo_bruto
+  cobertura_de_custo(%) = (faturamento_com_custo / faturamento_total) × 100
+                          (null se faturamento_total = 0)
+
+Padrão atual
+  - Pedidos ATIVO, CANCELADO ou ESTORNADO não entram.
+  - Lucro só considera itens com custo; itens sem custo entram no faturamento
+    total, mas não no lucro.
+  - Arredondamento monetário: 2 casas, HALF_UP.
+
+
+--------------------------------------------------------------------------------
+3) MATRIZ KASAVANA & SMITH (classificação do cardápio)
+--------------------------------------------------------------------------------
+Onde aparece
+  - Dashboard do gestor, Matriz, painel admin (distribuição por classe),
+    análise por produto.
+
+Base
+  - Mesmas linhas de venda PAGO do período (Leitura de Vendas).
+  - Produto sem custo em qualquer venda do período → classe DADO_INCOMPLETO
+    (não entra na média de margem nem no limite de popularidade).
+
+Fórmulas por produto
+  quantidade_produto     = soma das quantidades vendidas do produto
+  total_quantidade       = soma das quantidades de todos os produtos
+  participacao           = quantidade_produto / total_quantidade
+  popularidade(%)        = participacao × 100
+
+  margem_unitária_média  = (soma de (preço − custo) × qtd) / quantidade_produto
+  margem_percentual(%)   = (soma lucro do produto / soma receita do produto) × 100
+
+  N = número de produtos com custo completo
+  limite_popularidade    = 0,70 / N
+  limite_popularidade(%) = limite_popularidade × 100
+
+  margem_media           = média ponderada pela quantidade, só entre produtos
+                           com custo completo:
+                           (soma de todos os lucros elegíveis) / (soma qtds elegíveis)
+
+Classificação (só produtos com custo completo)
+  popular     = participacao ≥ limite_popularidade
+  margem_alta = margem_unitária_média > margem_media
+
+  popular + margem_alta  → ESTRELA
+  popular + margem_baixa → VACA_LEITEIRA
+  pouco_popular + margem_alta  → ENIGMA
+  pouco_popular + margem_baixa → CAO
+  sem custo completo      → DADO_INCOMPLETO
+
+Padrão atual
+  - Constante de popularidade: 0,70 (70% / N produtos elegíveis).
+    É o recorte clássico de “acima da média relativa” usado na implementação
+    (LIMITE_POPULARIDADE = 0,70).
+  - Corte de margem: estritamente acima da média ponderada (>) — empate com a
+    média conta como margem baixa.
+  - Recomendações textuais por classe (padrão do sistema):
+      ESTRELA: manter qualidade e destaque; evitar mudar preço sem teste.
+      VACA_LEITEIRA: vende bem, lucro baixo; testar preço ou reduzir custo.
+      ENIGMA: lucro bom, pouca saída; promover (posição, sugestão, combo).
+      CAO: pouca saída e pouco lucro; reformular ou retirar.
+      DADO_INCOMPLETO: cadastrar custo para classificar.
+
+
+--------------------------------------------------------------------------------
+4) CURVA ABC (Pareto sobre lucro)
+--------------------------------------------------------------------------------
+Onde aparece
+  - Matriz / curva de produtos.
+  - Faixa ABC de restaurantes no painel admin (lucro de cada casa).
+
+Base
+  - Entradas com lucro (e flag de dado incompleto quando aplicável).
+  - Produtos: lucro bruto do período (itens PAGO com custo).
+  - Restaurantes no admin: lucro bruto da casa no período.
+
+Fórmulas
+  1) Ordenar entradas por lucro decrescente (empate: nome).
+  2) total = soma dos lucros
+  3) Para cada item, na ordem:
+       participacao(%) = (lucro / total) × 100
+       faixa = A se acumulado_antes < 80
+               B se acumulado_antes < 95
+               C caso contrário
+       acumulado(%) = acumulado_antes + participacao
+       (último item força acumulado = 100% quando total ≠ 0)
+
+Padrão atual
+  - Faixa A: primeiros itens até completar ~80% do lucro acumulado.
+  - Faixa B: do 80% até ~95%.
+  - Faixa C: restante (após 95%).
+  - Constantes no código: ATE_A = 80,00 ; ATE_B = 95,00.
+  - A faixa é definida pelo acumulado ANTES de incluir o item (regra clássica
+    de Pareto usada aqui).
+
+
+--------------------------------------------------------------------------------
+5) DASHBOARD DO GESTOR (por restaurante)
+--------------------------------------------------------------------------------
+Base
+  - Pedidos PAGO do restaurante no período.
+
+Indicadores
+  faturamento     = faturamento_total (seção 2)
+  pedidos         = quantidade de pedidos PAGO
+  ticket_médio    = faturamento / pedidos   (0 se pedidos = 0)
+  lucro           = lucro_bruto (seção 2)
+  margem(%)       = (lucro / faturamento_com_custo) × 100
+                    (null se faturamento_com_custo = 0)
+  custo_bruto     = seção 2
+  cobertura(%)    = cobertura_de_custo (seção 2)
+  série diária    = soma das receitas dos pedidos PAGO por dia (fuso SP)
+  top 5 produtos  = por quantidade vendida (desempate: nome)
+  itens por classe = contagem de produtos na matriz Kasavana do período
+
+Padrão atual
+  - Top limitado a 5 itens.
+  - Margem usa só o faturamento com custo (não o faturamento total).
+
+
+--------------------------------------------------------------------------------
+6) RELATÓRIO DE VENDAS
+--------------------------------------------------------------------------------
+Base
+  - Pedidos PAGO no período (casa ou rede).
+
+Agregados
+  volume / total_pedidos = contagem de PAGO
+  faturamento, custo, lucro = seção 2 (LeituraVendas.resumir)
+  item mais vendido      = maior quantidade no período
+  listagem de pedidos    = total do pedido = soma (preço × qtd) dos itens
+
+Padrão atual
+  - Rede: soma casa a casa e detalha por restaurante.
+  - Mesma regra: só PAGO; lucro depende de custo cadastrado.
+
+
+--------------------------------------------------------------------------------
+7) PAINEL ADMIN (rede / plataforma)
+--------------------------------------------------------------------------------
+Base
+  - Restaurantes ativos da rede do administrador.
+  - Vendas PAGO no período e no período anterior (mesmo tamanho).
+  - Classificação Kasavana por casa + curva ABC entre casas.
+
+KPIs principais
+  faturamento, pedidos, lucro, margem média da rede
+  margem(%) = (lucro_rede / faturamento_com_custo_rede) × 100
+  comparação com período anterior (variação percentual / pontos)
+
+Consolidação Kasavana da plataforma
+  - Só entra restaurante com amostra suficiente:
+      pedidos_da_casa ≥ min_pedidos
+      E produtos distintos vendidos ≥ min_produtos
+  - Distribuição de classes e lucro por classe usam só essas casas.
+
+Alertas (padrões atuais em LimitesPainelAdmin.padrao / entity)
+
+  Nome no sistema              Padrão     Significado
+  ---------------------------  ---------  ------------------------------------------
+  min_produtos                 5          Mínimo de produtos distintos vendidos
+  min_pedidos                  10         Mínimo de pedidos PAGO na amostra
+  dias_sem_venda               7          Janela para alerta “sem vendas recentes”
+  dependencia_atencao(%)       50         Casa com ≥50% do lucro da rede → ATENÇÃO
+  dependencia_critico(%)       70         Casa com ≥70% do lucro da rede → CRÍTICO
+  queda_atencao(%)             20         Queda de lucro ≥20% vs período ant. → ATENÇÃO
+  queda_critico(%)             40         Queda ≥40% → CRÍTICO
+  dados_incompletos(%)         30         ≥30% dos produtos vendidos sem custo → alerta
+  margem_abaixo (p.p.)         10         Margem ≥10 p.p. abaixo da média da rede
+  vaca_limite(%)               60         ≥60% Vaca leiteira (ou 0 Estrelas) → alerta
+  teto_variacao                999        Teto interno de variação exibida
+
+Fórmulas dos alertas
+  dependência:
+    share(%) = (lucro_casa / lucro_rede) × 100
+    se share ≥ 50 → ATENÇÃO; se share ≥ 70 → CRÍTICO
+    (só com ≥2 restaurantes, lucro_rede > 0 e amostra da plataforma ok)
+
+  queda de lucro:
+    queda(%) = ((lucro_anterior − lucro_atual) / lucro_anterior) × 100
+    se queda ≥ 20 → ATENÇÃO; se ≥ 40 → CRÍTICO
+
+  queda de faixa ABC (entre casas):
+    se a casa piora de faixa (A→B, B→C, A→C) → ATENÇÃO
+
+  dados incompletos:
+    % = (produtos_vendidos_sem_custo / produtos_vendidos) × 100
+    se % ≥ 30 → ATENÇÃO
+
+  margem abaixo da média:
+    distancia_pp = margem_plataforma − margem_casa
+    se distancia_pp ≥ 10 → ATENÇÃO
+
+  cardápio (só amostra suficiente):
+    0% Estrela OU % Vaca ≥ 60 → ATENÇÃO
+
+  sem venda recente:
+    restaurantes sem pedido PAGO nos últimos N dias (padrão N = 7)
+
+Padrão atual configurável
+  - Parte dos limiares (min produtos/pedidos, dias sem venda, dependência,
+    queda, dados incompletos) é persistida em painel_admin_limites e editável
+    nas Configurações do Dashboard Admin.
+  - margem_abaixo (10 p.p.), vaca_limite (60%) e teto_variacao (999) ficam no
+    padrão de código (não expostos nessa tela de limites).
+
+
+--------------------------------------------------------------------------------
+8) O QUE NÃO ENTRA / HIPÓTESES DO MODELO
+--------------------------------------------------------------------------------
+  - Pedido ATIVO ainda na mesa: não conta em faturamento/lucro/matriz.
+  - Fechar comanda: marca ATIVO → PAGO; a data analítica continua sendo a do
+    lançamento (dataHora), não a do fechamento.
+  - Estorno / cancelamento: saem da base PAGO (não alimentam as análises).
+  - Sem custo cadastrado no item: produto vira DADO_INCOMPLETO na matriz;
+    receita ainda pode aparecer no faturamento total; lucro ignora essa linha.
+  - “Hoje” nas telas de período: alinhado ao calendário do servidor em
+    America/Sao_Paulo (endpoint /api/calendario).
+
+
+--------------------------------------------------------------------------------
+9) RESUMO DOS PADRÕES NUMÉRICOS ATUAIS
+--------------------------------------------------------------------------------
+  Fuso                              America/Sao_Paulo
+  Status de venda na análise        PAGO
+  Kasavana — constante popularidade 0,70 / N produtos com custo
+  Kasavana — corte de margem        acima da média ponderada (>)
+  Curva ABC                         A < 80% acum.; B < 95%; resto C
+  Amostra mínima (admin)            5 produtos distintos e 10 pedidos
+  Dias sem venda (alerta)           7
+  Dependência lucro                 50% atenção / 70% crítico
+  Queda de lucro                    20% atenção / 40% crítico
+  Dados sem custo                   30%
+  Margem abaixo da rede             10 pontos percentuais
+  Vaca leiteira excessiva           60% (ou zero Estrelas)
+  Arredondamento monetário          2 casas, HALF_UP
+  Popularidade exibida              4 casas na % de popularidade do item
+
+================================================================================
+Fim do documento. Valores de limiar configuráveis refletem o padrão de fábrica;
+se o admin alterar em Configurações, a operação usa os valores salvos.
+================================================================================
