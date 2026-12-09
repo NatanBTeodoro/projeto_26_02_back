@@ -1,3 +1,11 @@
+-- Ordem fixa para banco novo e upgrades:
+-- 1) CREATE TABLE
+-- 2) ALTER / INDEX
+-- 3) Backfill + NOT NULL
+-- 4) Migrações de dados (DELETE/UPDATE/INSERT)
+
+-- ========== 1) Tabelas ==========
+
 CREATE TABLE IF NOT EXISTS usuario (
     id BIGSERIAL PRIMARY KEY,
     email VARCHAR(255) NOT NULL,
@@ -7,10 +15,6 @@ CREATE TABLE IF NOT EXISTS usuario (
     token_acesso VARCHAR(80),
     CONSTRAINT uk_usuario_email UNIQUE (email)
 );
-
-ALTER TABLE usuario ADD COLUMN IF NOT EXISTS token_acesso VARCHAR(80);
-CREATE UNIQUE INDEX IF NOT EXISTS uk_usuario_token ON usuario (token_acesso);
-ALTER TABLE usuario ADD COLUMN IF NOT EXISTS convite_pendente BOOLEAN NOT NULL DEFAULT FALSE;
 
 CREATE TABLE IF NOT EXISTS convite_acesso (
     id BIGSERIAL PRIMARY KEY,
@@ -55,9 +59,6 @@ CREATE TABLE IF NOT EXISTS pedido_item (
     CONSTRAINT ck_pedido_item_preco CHECK (preco_unitario >= 0)
 );
 
-CREATE INDEX IF NOT EXISTS idx_pedido_data ON pedido (data_hora);
-CREATE INDEX IF NOT EXISTS idx_pedido_item_pedido ON pedido_item (pedido_id);
-
 CREATE TABLE IF NOT EXISTS restaurante (
     id BIGSERIAL PRIMARY KEY,
     nome VARCHAR(150) NOT NULL,
@@ -65,13 +66,6 @@ CREATE TABLE IF NOT EXISTS restaurante (
     status VARCHAR(20) NOT NULL,
     inativado_pelo_admin BOOLEAN NOT NULL DEFAULT FALSE
 );
-
-ALTER TABLE usuario ADD COLUMN IF NOT EXISTS nome VARCHAR(120);
-UPDATE usuario SET nome = split_part(email, '@', 1) WHERE nome IS NULL OR btrim(nome) = '';
-ALTER TABLE usuario ALTER COLUMN nome SET NOT NULL;
-ALTER TABLE usuario ADD COLUMN IF NOT EXISTS restaurante_id BIGINT REFERENCES restaurante (id);
-ALTER TABLE usuario ADD COLUMN IF NOT EXISTS inativado_pelo_admin BOOLEAN NOT NULL DEFAULT FALSE;
-ALTER TABLE usuario ADD COLUMN IF NOT EXISTS inativado_pelo_restaurante BOOLEAN NOT NULL DEFAULT FALSE;
 
 CREATE TABLE IF NOT EXISTS comanda (
     id BIGSERIAL PRIMARY KEY,
@@ -85,47 +79,6 @@ CREATE TABLE IF NOT EXISTS comanda (
     aberta BOOLEAN NOT NULL DEFAULT TRUE
 );
 
-ALTER TABLE comanda ADD COLUMN IF NOT EXISTS numero INTEGER;
-ALTER TABLE comanda ADD COLUMN IF NOT EXISTS mesa INTEGER;
-ALTER TABLE comanda ADD COLUMN IF NOT EXISTS nome_cliente VARCHAR(120);
-ALTER TABLE comanda ADD COLUMN IF NOT EXISTS fechada_em TIMESTAMPTZ;
-
-UPDATE comanda c
-SET numero = sub.n
-FROM (
-    SELECT id, ROW_NUMBER() OVER (PARTITION BY restaurante_id ORDER BY id) AS n
-    FROM comanda
-    WHERE numero IS NULL
-) sub
-WHERE c.id = sub.id AND c.numero IS NULL;
-
-ALTER TABLE comanda ALTER COLUMN numero SET NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS uk_comanda_restaurante_numero ON comanda (restaurante_id, numero);
-
-ALTER TABLE pedido ADD COLUMN IF NOT EXISTS restaurante_id BIGINT REFERENCES restaurante (id);
-ALTER TABLE pedido ADD COLUMN IF NOT EXISTS usuario_id BIGINT REFERENCES usuario (id);
-ALTER TABLE pedido ADD COLUMN IF NOT EXISTS usuario_nome VARCHAR(120);
-ALTER TABLE pedido ADD COLUMN IF NOT EXISTS lancado_por VARCHAR(120);
-ALTER TABLE pedido ADD COLUMN IF NOT EXISTS comanda_id BIGINT REFERENCES comanda (id);
-ALTER TABLE pedido ADD COLUMN IF NOT EXISTS mesa INTEGER;
-ALTER TABLE pedido ADD COLUMN IF NOT EXISTS nome_cliente VARCHAR(120);
-ALTER TABLE pedido ADD COLUMN IF NOT EXISTS motivo_cancelamento VARCHAR(255);
-ALTER TABLE pedido ADD COLUMN IF NOT EXISTS data_hora_estorno TIMESTAMPTZ;
-ALTER TABLE pedido ADD COLUMN IF NOT EXISTS data_hora_cancelamento TIMESTAMPTZ;
-ALTER TABLE pedido ADD COLUMN IF NOT EXISTS autor_estorno VARCHAR(120);
-ALTER TABLE pedido ADD COLUMN IF NOT EXISTS autor_cancelamento VARCHAR(120);
-
-UPDATE comanda c
-SET mesa = p.mesa,
-    nome_cliente = p.nome_cliente
-FROM (
-    SELECT DISTINCT ON (comanda_id) comanda_id, mesa, nome_cliente
-    FROM pedido
-    WHERE comanda_id IS NOT NULL
-    ORDER BY comanda_id, data_hora DESC
-) p
-WHERE c.id = p.comanda_id;
-
 CREATE TABLE IF NOT EXISTS pedido_alteracao (
     id BIGSERIAL PRIMARY KEY,
     pedido_id BIGINT NOT NULL REFERENCES pedido (id),
@@ -134,9 +87,6 @@ CREATE TABLE IF NOT EXISTS pedido_alteracao (
     motivo VARCHAR(255) NOT NULL,
     autor VARCHAR(120) NOT NULL
 );
-
-ALTER TABLE categoria ADD COLUMN IF NOT EXISTS restaurante_id BIGINT REFERENCES restaurante (id);
-ALTER TABLE produto ADD COLUMN IF NOT EXISTS restaurante_id BIGINT REFERENCES restaurante (id);
 
 CREATE TABLE IF NOT EXISTS reclamacao (
     id BIGSERIAL PRIMARY KEY,
@@ -161,21 +111,6 @@ CREATE TABLE IF NOT EXISTS reclamacao_anexo (
     conteudo BYTEA NOT NULL
 );
 
-ALTER TABLE reclamacao ADD COLUMN IF NOT EXISTS destino VARCHAR(20) NOT NULL DEFAULT 'TI';
-ALTER TABLE reclamacao ADD COLUMN IF NOT EXISTS admin_destino_id BIGINT REFERENCES usuario (id) ON DELETE SET NULL;
-ALTER TABLE reclamacao ADD COLUMN IF NOT EXISTS restaurante_nome VARCHAR(150);
-
-CREATE INDEX IF NOT EXISTS idx_reclamacao_autor ON reclamacao (autor_id);
-CREATE INDEX IF NOT EXISTS idx_reclamacao_criado ON reclamacao (criado_em);
-CREATE INDEX IF NOT EXISTS idx_reclamacao_destino ON reclamacao (destino, admin_destino_id);
-
-CREATE INDEX IF NOT EXISTS idx_restaurante_admin ON restaurante (admin_id);
-CREATE INDEX IF NOT EXISTS idx_usuario_restaurante ON usuario (restaurante_id);
-CREATE INDEX IF NOT EXISTS idx_pedido_restaurante ON pedido (restaurante_id);
-CREATE INDEX IF NOT EXISTS idx_pedido_usuario ON pedido (usuario_id);
-CREATE INDEX IF NOT EXISTS idx_pedido_comanda ON pedido (comanda_id);
-CREATE INDEX IF NOT EXISTS idx_comanda_restaurante ON comanda (restaurante_id);
-
 CREATE TABLE IF NOT EXISTS auditoria_financeira (
     id BIGSERIAL PRIMARY KEY,
     data_hora TIMESTAMPTZ NOT NULL,
@@ -188,8 +123,6 @@ CREATE TABLE IF NOT EXISTS auditoria_financeira (
     valor_depois VARCHAR(4000),
     detalhe VARCHAR(4000)
 );
-
-CREATE INDEX IF NOT EXISTS idx_auditoria_financeira_restaurante ON auditoria_financeira (restaurante_id, data_hora);
 
 CREATE TABLE IF NOT EXISTS usuario_funcao_global (
     id BIGSERIAL PRIMARY KEY,
@@ -230,7 +163,126 @@ CREATE TABLE IF NOT EXISTS auditoria_permissao (
     acao VARCHAR(20) NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS cargo_rede (
+    id BIGSERIAL PRIMARY KEY,
+    admin_id BIGINT NOT NULL REFERENCES usuario (id) ON DELETE CASCADE,
+    nome VARCHAR(80) NOT NULL,
+    descricao VARCHAR(400),
+    ativo BOOLEAN NOT NULL DEFAULT TRUE,
+    CONSTRAINT uk_cargo_rede UNIQUE (admin_id, nome)
+);
+
+CREATE TABLE IF NOT EXISTS cargo_rede_authority (
+    id BIGSERIAL PRIMARY KEY,
+    cargo_rede_id BIGINT NOT NULL REFERENCES cargo_rede (id) ON DELETE CASCADE,
+    authority VARCHAR(40) NOT NULL,
+    CONSTRAINT uk_cargo_rede_authority UNIQUE (cargo_rede_id, authority)
+);
+
+CREATE TABLE IF NOT EXISTS painel_admin_limites (
+    id BIGSERIAL PRIMARY KEY,
+    admin_id BIGINT NOT NULL REFERENCES usuario (id) ON DELETE CASCADE,
+    dias_sem_venda INTEGER NOT NULL DEFAULT 7,
+    min_produtos INTEGER NOT NULL DEFAULT 5,
+    min_pedidos INTEGER NOT NULL DEFAULT 10,
+    dependencia_atencao NUMERIC(5, 2) NOT NULL DEFAULT 50,
+    dependencia_critico NUMERIC(5, 2) NOT NULL DEFAULT 70,
+    queda_atencao NUMERIC(5, 2) NOT NULL DEFAULT 20,
+    queda_critico NUMERIC(5, 2) NOT NULL DEFAULT 40,
+    dados_incompletos NUMERIC(5, 2) NOT NULL DEFAULT 30,
+    CONSTRAINT uk_painel_admin_limites UNIQUE (admin_id),
+    CONSTRAINT ck_painel_admin_limites_dias CHECK (dias_sem_venda BETWEEN 1 AND 90)
+);
+
+-- ========== 2) Colunas e índices (upgrade idempotente) ==========
+
+ALTER TABLE usuario ADD COLUMN IF NOT EXISTS token_acesso VARCHAR(80);
+ALTER TABLE usuario ADD COLUMN IF NOT EXISTS convite_pendente BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE usuario ADD COLUMN IF NOT EXISTS nome VARCHAR(120);
+ALTER TABLE usuario ADD COLUMN IF NOT EXISTS restaurante_id BIGINT REFERENCES restaurante (id);
+ALTER TABLE usuario ADD COLUMN IF NOT EXISTS inativado_pelo_admin BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE usuario ADD COLUMN IF NOT EXISTS inativado_pelo_restaurante BOOLEAN NOT NULL DEFAULT FALSE;
+
+ALTER TABLE comanda ADD COLUMN IF NOT EXISTS numero INTEGER;
+ALTER TABLE comanda ADD COLUMN IF NOT EXISTS mesa INTEGER;
+ALTER TABLE comanda ADD COLUMN IF NOT EXISTS nome_cliente VARCHAR(120);
+ALTER TABLE comanda ADD COLUMN IF NOT EXISTS fechada_em TIMESTAMPTZ;
+
+ALTER TABLE pedido ADD COLUMN IF NOT EXISTS restaurante_id BIGINT REFERENCES restaurante (id);
+ALTER TABLE pedido ADD COLUMN IF NOT EXISTS usuario_id BIGINT REFERENCES usuario (id);
+ALTER TABLE pedido ADD COLUMN IF NOT EXISTS usuario_nome VARCHAR(120);
+ALTER TABLE pedido ADD COLUMN IF NOT EXISTS lancado_por VARCHAR(120);
+ALTER TABLE pedido ADD COLUMN IF NOT EXISTS comanda_id BIGINT REFERENCES comanda (id);
+ALTER TABLE pedido ADD COLUMN IF NOT EXISTS mesa INTEGER;
+ALTER TABLE pedido ADD COLUMN IF NOT EXISTS nome_cliente VARCHAR(120);
+ALTER TABLE pedido ADD COLUMN IF NOT EXISTS motivo_cancelamento VARCHAR(255);
+ALTER TABLE pedido ADD COLUMN IF NOT EXISTS data_hora_estorno TIMESTAMPTZ;
+ALTER TABLE pedido ADD COLUMN IF NOT EXISTS data_hora_cancelamento TIMESTAMPTZ;
+ALTER TABLE pedido ADD COLUMN IF NOT EXISTS autor_estorno VARCHAR(120);
+ALTER TABLE pedido ADD COLUMN IF NOT EXISTS autor_cancelamento VARCHAR(120);
+
+ALTER TABLE categoria ADD COLUMN IF NOT EXISTS restaurante_id BIGINT REFERENCES restaurante (id);
+ALTER TABLE produto ADD COLUMN IF NOT EXISTS restaurante_id BIGINT REFERENCES restaurante (id);
+
+ALTER TABLE reclamacao ADD COLUMN IF NOT EXISTS destino VARCHAR(20) NOT NULL DEFAULT 'TI';
+ALTER TABLE reclamacao ADD COLUMN IF NOT EXISTS admin_destino_id BIGINT REFERENCES usuario (id) ON DELETE SET NULL;
+ALTER TABLE reclamacao ADD COLUMN IF NOT EXISTS restaurante_nome VARCHAR(150);
+
+ALTER TABLE painel_admin_limites ADD COLUMN IF NOT EXISTS min_produtos INTEGER NOT NULL DEFAULT 5;
+ALTER TABLE painel_admin_limites ADD COLUMN IF NOT EXISTS min_pedidos INTEGER NOT NULL DEFAULT 10;
+ALTER TABLE painel_admin_limites ADD COLUMN IF NOT EXISTS dependencia_atencao NUMERIC(5, 2) NOT NULL DEFAULT 50;
+ALTER TABLE painel_admin_limites ADD COLUMN IF NOT EXISTS dependencia_critico NUMERIC(5, 2) NOT NULL DEFAULT 70;
+ALTER TABLE painel_admin_limites ADD COLUMN IF NOT EXISTS queda_atencao NUMERIC(5, 2) NOT NULL DEFAULT 20;
+ALTER TABLE painel_admin_limites ADD COLUMN IF NOT EXISTS queda_critico NUMERIC(5, 2) NOT NULL DEFAULT 40;
+ALTER TABLE painel_admin_limites ADD COLUMN IF NOT EXISTS dados_incompletos NUMERIC(5, 2) NOT NULL DEFAULT 30;
+
+ALTER TABLE usuario_restaurante_funcao ADD COLUMN IF NOT EXISTS cargo_origem_id BIGINT;
+ALTER TABLE usuario_funcao_global ADD COLUMN IF NOT EXISTS cargo_origem_id BIGINT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uk_usuario_token ON usuario (token_acesso);
+CREATE INDEX IF NOT EXISTS idx_pedido_data ON pedido (data_hora);
+CREATE INDEX IF NOT EXISTS idx_pedido_item_pedido ON pedido_item (pedido_id);
+CREATE INDEX IF NOT EXISTS idx_reclamacao_autor ON reclamacao (autor_id);
+CREATE INDEX IF NOT EXISTS idx_reclamacao_criado ON reclamacao (criado_em);
+CREATE INDEX IF NOT EXISTS idx_reclamacao_destino ON reclamacao (destino, admin_destino_id);
+CREATE INDEX IF NOT EXISTS idx_restaurante_admin ON restaurante (admin_id);
+CREATE INDEX IF NOT EXISTS idx_usuario_restaurante ON usuario (restaurante_id);
+CREATE INDEX IF NOT EXISTS idx_pedido_restaurante ON pedido (restaurante_id);
+CREATE INDEX IF NOT EXISTS idx_pedido_usuario ON pedido (usuario_id);
+CREATE INDEX IF NOT EXISTS idx_pedido_comanda ON pedido (comanda_id);
+CREATE INDEX IF NOT EXISTS idx_comanda_restaurante ON comanda (restaurante_id);
+CREATE INDEX IF NOT EXISTS idx_auditoria_financeira_restaurante ON auditoria_financeira (restaurante_id, data_hora);
 CREATE INDEX IF NOT EXISTS idx_auditoria_permissao_alvo ON auditoria_permissao (alvo_id, data_hora);
+
+-- ========== 3) Backfill ==========
+
+UPDATE usuario SET nome = split_part(email, '@', 1) WHERE nome IS NULL OR btrim(nome) = '';
+ALTER TABLE usuario ALTER COLUMN nome SET NOT NULL;
+
+UPDATE comanda c
+SET numero = sub.n
+FROM (
+    SELECT id, ROW_NUMBER() OVER (PARTITION BY restaurante_id ORDER BY id) AS n
+    FROM comanda
+    WHERE numero IS NULL
+) sub
+WHERE c.id = sub.id AND c.numero IS NULL;
+
+ALTER TABLE comanda ALTER COLUMN numero SET NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_comanda_restaurante_numero ON comanda (restaurante_id, numero);
+
+UPDATE comanda c
+SET mesa = p.mesa,
+    nome_cliente = p.nome_cliente
+FROM (
+    SELECT DISTINCT ON (comanda_id) comanda_id, mesa, nome_cliente
+    FROM pedido
+    WHERE comanda_id IS NOT NULL
+    ORDER BY comanda_id, data_hora DESC
+) p
+WHERE c.id = p.comanda_id;
+
+-- ========== 4) Migrações de autoridade ==========
 
 DELETE FROM usuario_restaurante_funcao a
 USING usuario_restaurante_funcao b
@@ -329,6 +381,7 @@ WHERE authority IN (
     'COMANDA_LER_PROPRIA', 'COMANDA_LER_UNIDADE', 'COMANDA_ABRIR_PROPRIA', 'COMANDA_ABRIR_UNIDADE',
     'PEDIDO_LER_PROPRIO', 'PEDIDO_LER_UNIDADE', 'PEDIDO_ESTORNAR', 'PEDIDO_ESTORNAR_ATIVO'
 );
+
 DELETE FROM cargo_rede_authority
 WHERE authority IN ('PEDIDO_ESTORNAR', 'PEDIDO_ESTORNAR_ATIVO');
 
@@ -454,45 +507,3 @@ AND NOT EXISTS (
     SELECT 1 FROM usuario_restaurante_funcao g
     WHERE g.usuario_id = u.id AND g.restaurante_id = u.restaurante_id AND g.authority = f.authority
 );
-
-CREATE TABLE IF NOT EXISTS cargo_rede (
-    id BIGSERIAL PRIMARY KEY,
-    admin_id BIGINT NOT NULL REFERENCES usuario (id) ON DELETE CASCADE,
-    nome VARCHAR(80) NOT NULL,
-    descricao VARCHAR(400),
-    ativo BOOLEAN NOT NULL DEFAULT TRUE,
-    CONSTRAINT uk_cargo_rede UNIQUE (admin_id, nome)
-);
-
-CREATE TABLE IF NOT EXISTS cargo_rede_authority (
-    id BIGSERIAL PRIMARY KEY,
-    cargo_rede_id BIGINT NOT NULL REFERENCES cargo_rede (id) ON DELETE CASCADE,
-    authority VARCHAR(40) NOT NULL,
-    CONSTRAINT uk_cargo_rede_authority UNIQUE (cargo_rede_id, authority)
-);
-
-CREATE TABLE IF NOT EXISTS painel_admin_limites (
-    id BIGSERIAL PRIMARY KEY,
-    admin_id BIGINT NOT NULL REFERENCES usuario (id) ON DELETE CASCADE,
-    dias_sem_venda INTEGER NOT NULL DEFAULT 7,
-    min_produtos INTEGER NOT NULL DEFAULT 5,
-    min_pedidos INTEGER NOT NULL DEFAULT 10,
-    dependencia_atencao NUMERIC(5, 2) NOT NULL DEFAULT 50,
-    dependencia_critico NUMERIC(5, 2) NOT NULL DEFAULT 70,
-    queda_atencao NUMERIC(5, 2) NOT NULL DEFAULT 20,
-    queda_critico NUMERIC(5, 2) NOT NULL DEFAULT 40,
-    dados_incompletos NUMERIC(5, 2) NOT NULL DEFAULT 30,
-    CONSTRAINT uk_painel_admin_limites UNIQUE (admin_id),
-    CONSTRAINT ck_painel_admin_limites_dias CHECK (dias_sem_venda BETWEEN 1 AND 90)
-);
-
-ALTER TABLE painel_admin_limites ADD COLUMN IF NOT EXISTS min_produtos INTEGER NOT NULL DEFAULT 5;
-ALTER TABLE painel_admin_limites ADD COLUMN IF NOT EXISTS min_pedidos INTEGER NOT NULL DEFAULT 10;
-ALTER TABLE painel_admin_limites ADD COLUMN IF NOT EXISTS dependencia_atencao NUMERIC(5, 2) NOT NULL DEFAULT 50;
-ALTER TABLE painel_admin_limites ADD COLUMN IF NOT EXISTS dependencia_critico NUMERIC(5, 2) NOT NULL DEFAULT 70;
-ALTER TABLE painel_admin_limites ADD COLUMN IF NOT EXISTS queda_atencao NUMERIC(5, 2) NOT NULL DEFAULT 20;
-ALTER TABLE painel_admin_limites ADD COLUMN IF NOT EXISTS queda_critico NUMERIC(5, 2) NOT NULL DEFAULT 40;
-ALTER TABLE painel_admin_limites ADD COLUMN IF NOT EXISTS dados_incompletos NUMERIC(5, 2) NOT NULL DEFAULT 30;
-
-ALTER TABLE usuario_restaurante_funcao ADD COLUMN IF NOT EXISTS cargo_origem_id BIGINT;
-ALTER TABLE usuario_funcao_global ADD COLUMN IF NOT EXISTS cargo_origem_id BIGINT;
