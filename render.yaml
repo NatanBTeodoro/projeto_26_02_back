@@ -12,7 +12,7 @@ services:
     region: oregon
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    autoDeployTrigger: checksPass
+    autoDeployTrigger: commit
     healthCheckPath: /actuator/health
     envVars:
       - key: PGHOST

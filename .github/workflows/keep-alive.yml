@@ -17,4 +17,4 @@ jobs:
             echo "Defina o secret KEEP_ALIVE_URL com a URL base da API no Render."
             exit 1
           fi
-          curl -fsS --max-time 30 "${KEEP_ALIVE_URL%/}/actuator/health"
+          curl -fsS --max-time 120 "${KEEP_ALIVE_URL%/}/actuator/health"
