@@ -25,7 +25,6 @@ public final class CatalogoFuncaoPadrao {
 			AuthorityFuncao.PEDIDO_LANCAR,
 			AuthorityFuncao.PEDIDO_EDITAR,
 			AuthorityFuncao.PEDIDO_CANCELAR,
-			AuthorityFuncao.PEDIDO_ESTORNAR,
 			AuthorityFuncao.PEDIDO_ESTORNAR_PAGO,
 			AuthorityFuncao.ANALISE_VER_OPERACIONAL,
 			AuthorityFuncao.ANALISE_VER_FINANCEIRO,

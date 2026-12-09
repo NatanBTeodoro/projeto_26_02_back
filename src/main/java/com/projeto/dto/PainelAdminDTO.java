@@ -46,11 +46,13 @@ public final class PainelAdminDTO {
 			boolean amostraPequena,
 			int produtosDistintos,
 			long pedidos,
+			BigDecimal faturamento,
+			BigDecimal custoBruto,
+			BigDecimal lucroBruto,
 			BigDecimal percentualEstrelas,
 			BigDecimal vendidosSemCusto,
 			BigDecimal cardapioSemCusto,
 			List<Parte> classes,
-			BigDecimal custoBruto,
 			BigDecimal coberturaDeCusto) {
 	}
 
@@ -63,10 +65,22 @@ public final class PainelAdminDTO {
 			LocalDate deAnterior,
 			LocalDate ateAnterior,
 			boolean semPeriodoAnterior,
+			int diasSemVenda,
 			List<Kpi> kpis,
 			List<Fatia> distribuicao,
 			int restaurantesNaConsolidacao,
 			List<RestauranteSaude> restaurantes,
 			List<Alerta> alertas) {
+	}
+
+	public record Limites(
+			int diasSemVenda,
+			int minProdutos,
+			int minPedidos,
+			BigDecimal dependenciaAtencao,
+			BigDecimal dependenciaCritico,
+			BigDecimal quedaAtencao,
+			BigDecimal quedaCritico,
+			BigDecimal dadosIncompletos) {
 	}
 }

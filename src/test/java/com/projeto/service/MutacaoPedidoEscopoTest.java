@@ -16,7 +16,6 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
@@ -113,25 +112,19 @@ class MutacaoPedidoEscopoTest {
 		when(pedidoRepository.findById(4L)).thenReturn(Optional.of(pedido(4L, casaA, StatusPedido.ATIVO)));
 		doThrow(new AccessDeniedException("Acesso negado")).when(autorizacao).exigir(any());
 
-		assertThrows(AccessDeniedException.class, () -> service.estornar(4L, new PedidoDTO.Estorno("x")));
 		assertThrows(AccessDeniedException.class, () -> service.cancelar(4L, new PedidoDTO.Cancelamento("x")));
 		assertThrows(AccessDeniedException.class, () -> service.editar(4L, null));
 	}
 
 	@Test
-	void estornoDePedidoAtivoGeraUmRegistro() {
-		usuarioA.setPerfil(Perfil.GESTOR);
-		Pedido pedido = pedido(4L, casaA, StatusPedido.ATIVO);
-		when(pedidoRepository.findById(4L)).thenReturn(Optional.of(pedido));
-		when(pedidoRepository.save(pedido)).thenReturn(pedido);
-		when(escopo.autor()).thenReturn("Gestor");
-		when(auditoria.json(any())).thenReturn("{}");
+	void estornoDePedidoAtivoVolta400() {
+		when(pedidoRepository.findById(4L)).thenReturn(Optional.of(pedido(4L, casaA, StatusPedido.ATIVO)));
 
-		service.estornar(4L, new PedidoDTO.Estorno("mesa errada"));
-
-		ArgumentCaptor<OperacaoAuditoria> operacao = ArgumentCaptor.forClass(OperacaoAuditoria.class);
-		verify(auditoria).registrar(eq(1L), eq(usuarioA), operacao.capture(), eq(4L), eq("{}"), eq("{}"), eq("mesa errada"));
-		assertEquals(OperacaoAuditoria.ESTORNO_ATIVO, operacao.getValue());
+		RegraDeNegocioException erro = assertThrows(
+				RegraDeNegocioException.class,
+				() -> service.estornar(4L, new PedidoDTO.Estorno("mesa errada")));
+		assertEquals("Só é possível estornar pedido pago", erro.getMessage());
+		verify(auditoria, never()).registrar(any(), any(), any(), any(), any(), any(), any());
 	}
 
 	@Test

@@ -12,7 +12,9 @@ public final class ReducaoCatalogo {
 		return "CONTA_PROPRIA".equals(authority)
 				|| "RESTAURANTE_GERIR".equals(authority)
 				|| "REDE_VER".equals(authority)
-				|| "EQUIPE_PERFIL_TROCAR".equals(authority);
+				|| "EQUIPE_PERFIL_TROCAR".equals(authority)
+				|| "PEDIDO_ESTORNAR".equals(authority)
+				|| "PEDIDO_ESTORNAR_ATIVO".equals(authority);
 	}
 
 	public static String consolidar(String authority) {
@@ -20,7 +22,6 @@ public final class ReducaoCatalogo {
 			case "COMANDA_LER_PROPRIA", "COMANDA_LER_UNIDADE" -> "COMANDA_LER";
 			case "COMANDA_ABRIR_PROPRIA", "COMANDA_ABRIR_UNIDADE" -> "COMANDA_ABRIR";
 			case "PEDIDO_LER_PROPRIO", "PEDIDO_LER_UNIDADE" -> "PEDIDO_LER";
-			case "PEDIDO_ESTORNAR_ATIVO" -> "PEDIDO_ESTORNAR";
 			default -> authority;
 		};
 	}

@@ -43,6 +43,33 @@ public final class PainelAdmin {
 			java.time.LocalDate ate,
 			java.time.LocalDate deAnterior,
 			java.time.LocalDate ateAnterior) {
+		return montar(
+				restaurantes,
+				atuais,
+				anteriores,
+				recentes,
+				cardapios,
+				semPeriodoAnterior,
+				de,
+				ate,
+				deAnterior,
+				ateAnterior,
+				LimitesPainelAdmin.padrao());
+	}
+
+	public static PainelAdminDTO.Response montar(
+			List<Restaurante> restaurantes,
+			List<Pedido> atuais,
+			List<Pedido> anteriores,
+			List<Pedido> recentes,
+			List<Cardapio> cardapios,
+			boolean semPeriodoAnterior,
+			java.time.LocalDate de,
+			java.time.LocalDate ate,
+			java.time.LocalDate deAnterior,
+			java.time.LocalDate ateAnterior,
+			LimitesPainelAdmin limites) {
+		LimitesPainelAdmin regras = limites == null ? LimitesPainelAdmin.padrao() : limites;
 		Map<Long, Bloco> blocos = new HashMap<>();
 		Map<Long, Bloco> blocosAnteriores = new HashMap<>();
 		for (Restaurante restaurante : restaurantes) {
@@ -69,25 +96,25 @@ public final class PainelAdmin {
 
 		List<PainelAdminDTO.Kpi> kpis = List.of(
 				kpi("faturamento", "Faturamento", "MOEDA", agora.faturamento, null, null, false, List.of(),
-						percentual(agora.faturamento, antes.faturamento, semPeriodoAnterior)),
+						percentual(agora.faturamento, antes.faturamento, semPeriodoAnterior, regras)),
 				kpi("lucro", "Lucro bruto", "MOEDA", agora.lucro, null, null, false, List.of(),
-						percentual(agora.lucro, antes.lucro, semPeriodoAnterior)),
+						percentual(agora.lucro, antes.lucro, semPeriodoAnterior, regras)),
 				kpi("custo", "Custo bruto", "MOEDA", agora.custo, null,
 						cobertura == null ? null : "Cobertura de custo " + numero(cobertura, 0) + "%",
 						false, List.of(),
-						percentual(agora.custo, antes.custo, semPeriodoAnterior)),
+						percentual(agora.custo, antes.custo, semPeriodoAnterior, regras)),
 				kpi("margem", "Margem média", "PERCENTUAL", margem, null, complementoMargem, false, List.of(),
 						pontos(margem, margemAntes, semPeriodoAnterior)),
 				kpi("pedidos", "Pedidos", "INTEIRO", BigDecimal.valueOf(agora.pedidos), null, null, false, List.of(),
-						percentual(BigDecimal.valueOf(agora.pedidos), BigDecimal.valueOf(antes.pedidos), semPeriodoAnterior)),
+						percentual(BigDecimal.valueOf(agora.pedidos), BigDecimal.valueOf(antes.pedidos), semPeriodoAnterior, regras)),
 				kpi("ticket", "Ticket médio", "MOEDA", ticket(agora), null, null, false, List.of(),
-						percentual(ticket(agora), ticket(antes), semPeriodoAnterior)),
+						percentual(ticket(agora), ticket(antes), semPeriodoAnterior, regras)),
 				kpi("restaurantes", "Restaurantes com venda", "TEXTO", BigDecimal.valueOf(agora.restaurantes),
 						agora.restaurantes + " de " + restaurantes.size() + " ativos",
 						null,
 						atencaoSemVenda,
 						semVenda,
-						percentual(BigDecimal.valueOf(agora.restaurantes), BigDecimal.valueOf(antes.restaurantes), semPeriodoAnterior)));
+						percentual(BigDecimal.valueOf(agora.restaurantes), BigDecimal.valueOf(antes.restaurantes), semPeriodoAnterior, regras)));
 
 		Map<Long, Cardapio> porCardapio = new HashMap<>();
 		for (Cardapio cardapio : cardapios) {
@@ -102,15 +129,15 @@ public final class PainelAdmin {
 		}
 		int naConsolidacao = 0;
 		List<PainelAdminDTO.RestauranteSaude> saude = new ArrayList<>();
-		boolean amostraPlataformaPequena = agora.pedidos < LimitesPainelAdmin.MIN_PEDIDOS;
+		boolean amostraPlataformaPequena = agora.pedidos < regras.minPedidos();
 		List<PainelAdminDTO.Alerta> alertas = new ArrayList<>();
 
 		Map<Long, String> faixaAtual = faixas(blocos);
 		Map<Long, String> faixaAnterior = semPeriodoAnterior ? Map.of() : faixas(blocosAnteriores);
 
 		for (Bloco bloco : blocos.values()) {
-			boolean amostraPequena = bloco.pedidos < LimitesPainelAdmin.MIN_PEDIDOS
-					|| bloco.vendidos.size() < LimitesPainelAdmin.MIN_PRODUTOS;
+			boolean amostraPequena = bloco.pedidos < regras.minPedidos()
+					|| bloco.vendidos.size() < regras.minProdutos();
 			ClassificadorCardapio.Resultado resultado = ClassificadorCardapio.resultado(bloco.linhas);
 			Map<Long, ClasseMenu> classePorProduto = new HashMap<>();
 			EnumMap<ClasseMenu, Integer> contagem = new EnumMap<>(ClasseMenu.class);
@@ -153,20 +180,22 @@ public final class PainelAdmin {
 					amostraPequena,
 					bloco.vendidos.size(),
 					bloco.pedidos,
+					dinheiro(bloco.faturamento),
+					dinheiro(bloco.custo),
+					dinheiro(bloco.lucro),
 					estrelas,
 					vendidosSemCusto,
 					cardapioSemCusto,
 					partes,
-					dinheiro(bloco.custo),
 					razao(bloco.faturamentoComCusto, bloco.faturamento)));
 
 			if (!amostraPequena) {
-				avisarCardapio(alertas, bloco, contagem, totalItens, estrelas);
-				avisarMargem(alertas, bloco, margem);
+				avisarCardapio(alertas, bloco, contagem, totalItens, estrelas, regras);
+				avisarMargem(alertas, bloco, margem, regras);
 			}
-			avisarCusto(alertas, bloco, vendidosSemCusto);
+			avisarCusto(alertas, bloco, vendidosSemCusto, regras);
 			if (!amostraPlataformaPequena && !semPeriodoAnterior) {
-				avisarQueda(alertas, bloco, blocosAnteriores.get(bloco.id));
+				avisarQueda(alertas, bloco, blocosAnteriores.get(bloco.id), regras);
 				avisarFaixa(alertas, bloco, faixaAtual.get(bloco.id), faixaAnterior.get(bloco.id));
 			}
 		}
@@ -176,14 +205,14 @@ public final class PainelAdmin {
 				.thenComparing(PainelAdminDTO.RestauranteSaude::nome, String.CASE_INSENSITIVE_ORDER));
 
 		if (!amostraPlataformaPequena && agora.restaurantes >= 2 && agora.lucro.signum() > 0) {
-			avisarDependencia(alertas, blocos, agora.lucro);
+			avisarDependencia(alertas, blocos, agora.lucro, regras);
 		}
-		avisarSemVendaRecente(alertas, restaurantes, comVendaRecente);
+		avisarSemVendaRecente(alertas, restaurantes, comVendaRecente, regras);
 		if (amostraPlataformaPequena) {
 			alertas.add(new PainelAdminDTO.Alerta(
 					"INFORMATIVO",
 					"Poucos pedidos no período: as análises podem não ser representativas.",
-					BigDecimal.valueOf(LimitesPainelAdmin.MIN_PEDIDOS - agora.pedidos)));
+					BigDecimal.valueOf(regras.minPedidos() - agora.pedidos)));
 		}
 
 		alertas.sort(Comparator
@@ -213,6 +242,7 @@ public final class PainelAdmin {
 				semPeriodoAnterior ? null : deAnterior,
 				semPeriodoAnterior ? null : ateAnterior,
 				semPeriodoAnterior,
+				regras.diasSemVenda(),
 				kpis,
 				distribuicao,
 				naConsolidacao,
@@ -220,16 +250,20 @@ public final class PainelAdmin {
 				alertas);
 	}
 
-	private static void avisarDependencia(List<PainelAdminDTO.Alerta> alertas, Map<Long, Bloco> blocos, BigDecimal lucroTotal) {
+	private static void avisarDependencia(
+			List<PainelAdminDTO.Alerta> alertas,
+			Map<Long, Bloco> blocos,
+			BigDecimal lucroTotal,
+			LimitesPainelAdmin regras) {
 		for (Bloco bloco : blocos.values()) {
 			if (bloco.pedidos == 0 || bloco.lucro.signum() <= 0) {
 				continue;
 			}
 			BigDecimal share = razao(bloco.lucro, lucroTotal);
-			if (share.compareTo(LimitesPainelAdmin.DEPENDENCIA_ATENCAO) < 0) {
+			if (share.compareTo(regras.dependenciaAtencao()) < 0) {
 				continue;
 			}
-			String severidade = share.compareTo(LimitesPainelAdmin.DEPENDENCIA_CRITICO) >= 0 ? "CRITICO" : "ATENCAO";
+			String severidade = share.compareTo(regras.dependenciaCritico()) >= 0 ? "CRITICO" : "ATENCAO";
 			alertas.add(new PainelAdminDTO.Alerta(
 					severidade,
 					bloco.nome + " concentra " + numero(share, 1) + "% do lucro: risco de dependência.",
@@ -237,7 +271,11 @@ public final class PainelAdmin {
 		}
 	}
 
-	private static void avisarQueda(List<PainelAdminDTO.Alerta> alertas, Bloco atual, Bloco anterior) {
+	private static void avisarQueda(
+			List<PainelAdminDTO.Alerta> alertas,
+			Bloco atual,
+			Bloco anterior,
+			LimitesPainelAdmin regras) {
 		if (anterior == null || anterior.lucro.signum() <= 0 || anterior.pedidos == 0) {
 			return;
 		}
@@ -246,10 +284,10 @@ public final class PainelAdmin {
 		}
 		BigDecimal queda = anterior.lucro.subtract(atual.lucro).multiply(CEM)
 				.divide(anterior.lucro, 2, RoundingMode.HALF_UP);
-		if (queda.compareTo(LimitesPainelAdmin.QUEDA_ATENCAO) < 0) {
+		if (queda.compareTo(regras.quedaAtencao()) < 0) {
 			return;
 		}
-		String severidade = queda.compareTo(LimitesPainelAdmin.QUEDA_CRITICO) >= 0 ? "CRITICO" : "ATENCAO";
+		String severidade = queda.compareTo(regras.quedaCritico()) >= 0 ? "CRITICO" : "ATENCAO";
 		alertas.add(new PainelAdminDTO.Alerta(
 				severidade,
 				atual.nome + " perdeu " + numero(queda, 0) + "% de lucro vs. período anterior.",
@@ -266,8 +304,12 @@ public final class PainelAdmin {
 				BigDecimal.valueOf(ordemFaixa(atual) - ordemFaixa(anterior))));
 	}
 
-	private static void avisarCusto(List<PainelAdminDTO.Alerta> alertas, Bloco bloco, BigDecimal percentual) {
-		if (percentual == null || percentual.compareTo(LimitesPainelAdmin.DADOS_INCOMPLETOS) < 0) {
+	private static void avisarCusto(
+			List<PainelAdminDTO.Alerta> alertas,
+			Bloco bloco,
+			BigDecimal percentual,
+			LimitesPainelAdmin regras) {
+		if (percentual == null || percentual.compareTo(regras.dadosIncompletos()) < 0) {
 			return;
 		}
 		alertas.add(new PainelAdminDTO.Alerta(
@@ -276,13 +318,17 @@ public final class PainelAdmin {
 				percentual));
 	}
 
-	private static void avisarMargem(List<PainelAdminDTO.Alerta> alertas, Bloco bloco, BigDecimal margemPlataforma) {
+	private static void avisarMargem(
+			List<PainelAdminDTO.Alerta> alertas,
+			Bloco bloco,
+			BigDecimal margemPlataforma,
+			LimitesPainelAdmin regras) {
 		BigDecimal margem = razao(bloco.lucro, bloco.faturamentoComCusto);
 		if (margem == null || margemPlataforma == null) {
 			return;
 		}
 		BigDecimal distancia = margemPlataforma.subtract(margem);
-		if (distancia.compareTo(LimitesPainelAdmin.MARGEM_ABAIXO) < 0) {
+		if (distancia.compareTo(regras.margemAbaixo()) < 0) {
 			return;
 		}
 		alertas.add(new PainelAdminDTO.Alerta(
@@ -297,13 +343,14 @@ public final class PainelAdmin {
 			Bloco bloco,
 			Map<ClasseMenu, Integer> contagem,
 			int total,
-			BigDecimal estrelas) {
+			BigDecimal estrelas,
+			LimitesPainelAdmin regras) {
 		if (total == 0) {
 			return;
 		}
 		BigDecimal vacas = razao(BigDecimal.valueOf(contagem.get(ClasseMenu.VACA_LEITEIRA)), BigDecimal.valueOf(total));
 		boolean semEstrela = estrelas.signum() == 0;
-		boolean muitaVaca = vacas.compareTo(LimitesPainelAdmin.VACA_LIMITE) >= 0;
+		boolean muitaVaca = vacas.compareTo(regras.vacaLimite()) >= 0;
 		if (!semEstrela && !muitaVaca) {
 			return;
 		}
@@ -316,7 +363,8 @@ public final class PainelAdmin {
 	private static void avisarSemVendaRecente(
 			List<PainelAdminDTO.Alerta> alertas,
 			List<Restaurante> restaurantes,
-			Set<Long> comVendaRecente) {
+			Set<Long> comVendaRecente,
+			LimitesPainelAdmin regras) {
 		List<String> parados = restaurantes.stream()
 				.filter(restaurante -> !comVendaRecente.contains(restaurante.getId()))
 				.map(Restaurante::getNome)
@@ -328,7 +376,7 @@ public final class PainelAdmin {
 		alertas.add(new PainelAdminDTO.Alerta(
 				"ATENCAO",
 				parados.size() + (parados.size() == 1 ? " restaurante sem vendas" : " restaurantes sem vendas")
-						+ " nos últimos " + LimitesPainelAdmin.DIAS_SEM_VENDA + " dias: " + juntar(parados) + ".",
+						+ " nos últimos " + regras.diasSemVenda() + " dias: " + juntar(parados) + ".",
 				BigDecimal.valueOf(parados.size())));
 	}
 
@@ -439,7 +487,11 @@ public final class PainelAdmin {
 		return totais.faturamento.divide(BigDecimal.valueOf(totais.pedidos), 2, RoundingMode.HALF_UP);
 	}
 
-	private static PainelAdminDTO.Variacao percentual(BigDecimal atual, BigDecimal anterior, boolean semPeriodo) {
+	private static PainelAdminDTO.Variacao percentual(
+			BigDecimal atual,
+			BigDecimal anterior,
+			boolean semPeriodo,
+			LimitesPainelAdmin regras) {
 		if (semPeriodo) {
 			return neutro("Sem período anterior", anterior);
 		}
@@ -449,7 +501,7 @@ public final class PainelAdmin {
 			return agora.signum() == 0 ? neutro("—", antes) : neutro("Novo", antes);
 		}
 		BigDecimal delta = agora.subtract(antes).multiply(CEM).divide(antes.abs(), 2, RoundingMode.HALF_UP);
-		if (delta.abs().compareTo(LimitesPainelAdmin.TETO_VARIACAO) > 0) {
+		if (delta.abs().compareTo(regras.tetoVariacao()) > 0) {
 			return new PainelAdminDTO.Variacao(sentido(delta), "> 999%", null, null, dinheiro(antes));
 		}
 		return new PainelAdminDTO.Variacao(sentido(delta), null, delta, null, escala(antes, atual));

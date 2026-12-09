@@ -18,7 +18,6 @@ public final class RecorteCargo {
 			AuthorityFuncao.PEDIDO_LANCAR,
 			AuthorityFuncao.PEDIDO_EDITAR,
 			AuthorityFuncao.PEDIDO_CANCELAR,
-			AuthorityFuncao.PEDIDO_ESTORNAR,
 			AuthorityFuncao.CARDAPIO_LER,
 			AuthorityFuncao.CARDAPIO_ESCREVER,
 			AuthorityFuncao.CUSTO_LER);

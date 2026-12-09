@@ -2,20 +2,67 @@ package com.projeto.analise;
 
 import java.math.BigDecimal;
 
-public final class LimitesPainelAdmin {
+import com.projeto.entity.PainelAdminLimites;
 
-	public static final int MIN_PRODUTOS = 5;
-	public static final int MIN_PEDIDOS = 10;
-	public static final int DIAS_SEM_VENDA = 7;
-	public static final BigDecimal DEPENDENCIA_ATENCAO = new BigDecimal("50");
-	public static final BigDecimal DEPENDENCIA_CRITICO = new BigDecimal("70");
-	public static final BigDecimal QUEDA_ATENCAO = new BigDecimal("20");
-	public static final BigDecimal QUEDA_CRITICO = new BigDecimal("40");
-	public static final BigDecimal DADOS_INCOMPLETOS = new BigDecimal("30");
-	public static final BigDecimal MARGEM_ABAIXO = new BigDecimal("10");
-	public static final BigDecimal VACA_LIMITE = new BigDecimal("60");
-	public static final BigDecimal TETO_VARIACAO = new BigDecimal("999");
+public record LimitesPainelAdmin(
+		int minProdutos,
+		int minPedidos,
+		int diasSemVenda,
+		BigDecimal dependenciaAtencao,
+		BigDecimal dependenciaCritico,
+		BigDecimal quedaAtencao,
+		BigDecimal quedaCritico,
+		BigDecimal dadosIncompletos,
+		BigDecimal margemAbaixo,
+		BigDecimal vacaLimite,
+		BigDecimal tetoVariacao) {
 
-	private LimitesPainelAdmin() {
+	public static LimitesPainelAdmin padrao() {
+		return new LimitesPainelAdmin(
+				5,
+				10,
+				7,
+				new BigDecimal("50"),
+				new BigDecimal("70"),
+				new BigDecimal("20"),
+				new BigDecimal("40"),
+				new BigDecimal("30"),
+				new BigDecimal("10"),
+				new BigDecimal("60"),
+				new BigDecimal("999"));
+	}
+
+	public static LimitesPainelAdmin de(PainelAdminLimites entidade) {
+		LimitesPainelAdmin base = padrao();
+		if (entidade == null) {
+			return base;
+		}
+		return new LimitesPainelAdmin(
+				entidade.getMinProdutos(),
+				entidade.getMinPedidos(),
+				entidade.getDiasSemVenda(),
+				entidade.getDependenciaAtencao(),
+				entidade.getDependenciaCritico(),
+				entidade.getQuedaAtencao(),
+				entidade.getQuedaCritico(),
+				entidade.getDadosIncompletos(),
+				base.margemAbaixo(),
+				base.vacaLimite(),
+				base.tetoVariacao());
+	}
+
+	public LimitesPainelAdmin comDiasSemVenda(int dias) {
+		return new LimitesPainelAdmin(
+				minProdutos,
+				minPedidos,
+				dias,
+				dependenciaAtencao,
+				dependenciaCritico,
+				quedaAtencao,
+				quedaCritico,
+				dadosIncompletos,
+				margemAbaixo,
+				vacaLimite,
+				tetoVariacao);
 	}
 }

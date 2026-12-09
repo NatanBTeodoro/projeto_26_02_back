@@ -22,6 +22,7 @@ public final class ComandaDTO {
 			String nomeCliente,
 			String rotulo,
 			Instant criadaEm,
+			Instant fechadaEm,
 			boolean aberta) {
 
 		public static Response de(Comanda comanda, String rotulo) {
@@ -37,6 +38,7 @@ public final class ComandaDTO {
 					comanda.getNomeCliente(),
 					rotulo,
 					comanda.getCriadaEm(),
+					comanda.getFechadaEm(),
 					comanda.isAberta());
 		}
 	}

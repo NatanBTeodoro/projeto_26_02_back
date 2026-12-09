@@ -11,14 +11,17 @@ import org.junit.jupiter.api.Test;
 class ReducaoCatalogoTest {
 
 	@Test
-	void leituraDuplicadaViraUmaAuthorityEEstornoAtivoViraEstornar() {
+	void leituraDuplicadaViraUmaAuthorityEEstornoAtivoSome() {
 		Set<String> depois = ReducaoCatalogo.resultado(Set.of(
 				"COMANDA_LER_PROPRIA",
 				"COMANDA_LER_UNIDADE",
+				"PEDIDO_ESTORNAR",
 				"PEDIDO_ESTORNAR_ATIVO",
 				"PEDIDO_ESTORNAR_PAGO"));
 
-		assertEquals(Set.of("COMANDA_LER", "PEDIDO_ESTORNAR", "PEDIDO_ESTORNAR_PAGO"), depois);
+		assertEquals(Set.of("COMANDA_LER", "PEDIDO_ESTORNAR_PAGO"), depois);
+		assertTrue(ReducaoCatalogo.removida("PEDIDO_ESTORNAR"));
+		assertTrue(ReducaoCatalogo.removida("PEDIDO_ESTORNAR_ATIVO"));
 	}
 
 	@Test

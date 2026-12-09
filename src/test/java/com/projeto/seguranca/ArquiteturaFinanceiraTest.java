@@ -17,7 +17,7 @@ class ArquiteturaFinanceiraTest {
 	void filtroFinanceiroExigeAuthorityENaoVoltaParaCargo() throws IOException {
 		String fonte = Files.readString(Path.of("src/main/java/com/projeto/config/SecurityConfig.java"));
 		assertTrue(fonte.contains("hasAnyAuthority(\"FUNCAO_COMANDA_FECHAR\")"));
-		assertTrue(fonte.contains("hasAnyAuthority(\"FUNCAO_PEDIDO_ESTORNAR\", \"FUNCAO_PEDIDO_ESTORNAR_PAGO\")"));
+		assertTrue(fonte.contains("hasAnyAuthority(\"FUNCAO_PEDIDO_ESTORNAR_PAGO\")"));
 		assertTrue(fonte.contains("hasAnyAuthority(\"FUNCAO_PEDIDO_CANCELAR\")"));
 		assertFalse(trecho(fonte, "comandas/*/fechar").contains("hasAnyRole"));
 		assertFalse(trecho(fonte, "pedidos/*/estorno").contains("hasAnyRole"));
@@ -34,7 +34,7 @@ class ArquiteturaFinanceiraTest {
 		conferir(falhas, "src/main/java/com/projeto/service/ComandaService.java", "fechar",
 				"exigir(AuthorityFuncao.COMANDA_FECHAR)", "FechamentoComanda.aplicar");
 		conferir(falhas, "src/main/java/com/projeto/service/PedidoService.java", "estornar",
-				"exigir(AuthorityFuncao.PEDIDO_ESTORNAR", "setStatus(StatusPedido.ESTORNADO)");
+				"exigir(AuthorityFuncao.PEDIDO_ESTORNAR_PAGO)", "setStatus(StatusPedido.ESTORNADO)");
 		conferir(falhas, "src/main/java/com/projeto/service/PedidoService.java", "cancelar",
 				"exigir(AuthorityFuncao.PEDIDO_CANCELAR)", "setStatus(StatusPedido.CANCELADO)");
 		assertTrue(falhas.isEmpty(), String.join("\n", falhas));

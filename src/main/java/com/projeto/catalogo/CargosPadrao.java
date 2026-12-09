@@ -22,8 +22,7 @@ public final class CargosPadrao {
 				AuthorityFuncao.PEDIDO_LER,
 				AuthorityFuncao.PEDIDO_LANCAR,
 				AuthorityFuncao.PEDIDO_EDITAR,
-				AuthorityFuncao.PEDIDO_CANCELAR,
-				AuthorityFuncao.PEDIDO_ESTORNAR);
+				AuthorityFuncao.PEDIDO_CANCELAR);
 		Set<AuthorityFuncao> supervisor = EnumSet.copyOf(caixa);
 		supervisor.add(AuthorityFuncao.PEDIDO_ESTORNAR_PAGO);
 		supervisor.add(AuthorityFuncao.ANALISE_VER_OPERACIONAL);
@@ -34,7 +33,7 @@ public final class CargosPadrao {
 						CatalogoFuncaoPadrao.doPerfil(com.projeto.entity.enums.Perfil.GESTOR)),
 				new Definicao(
 						"Caixa",
-						"Fecha comanda, cancela e estorna pedido ativo de qualquer usuário da casa. Não estorna pedido pago.",
+						"Fecha comanda, edita e cancela pedido ativo de qualquer usuário da casa. Não estorna pedido pago.",
 						caixa),
 				new Definicao(
 						"Atendente",

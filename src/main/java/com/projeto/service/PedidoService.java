@@ -75,7 +75,7 @@ public class PedidoService {
 		if (casa) {
 			if (!autorizacao.tem(AuthorityFuncao.COMANDA_FECHAR)
 					&& !autorizacao.tem(AuthorityFuncao.PEDIDO_CANCELAR)
-					&& !autorizacao.tem(AuthorityFuncao.PEDIDO_ESTORNAR)
+					&& !autorizacao.tem(AuthorityFuncao.PEDIDO_ESTORNAR_PAGO)
 					&& !autorizacao.tem(AuthorityFuncao.PEDIDO_EDITAR)) {
 				throw new AccessDeniedException("Acesso negado");
 			}
@@ -93,7 +93,7 @@ public class PedidoService {
 	@Transactional
 	public PedidoDTO.Response criar(PedidoDTO.Create dto) {
 		Instant agora = Instant.now();
-		RegrasPedido.validarVenda(dto.dataHora(), dto.mesa(), dto.nomeCliente(), dto.itens(), agora);
+		RegrasPedido.validarVenda(dto.mesa(), dto.nomeCliente(), dto.itens());
 		autorizacao.exigir(AuthorityFuncao.PEDIDO_LANCAR);
 		Usuario atual = escopo.usuario();
 		Restaurante restaurante = escopo.exigirOperavel();
@@ -110,7 +110,7 @@ public class PedidoService {
 			comanda = resolverComanda(atual, restaurante, autorPedido, dto.comandaId());
 		}
 		Pedido pedido = new Pedido();
-		pedido.setDataHora(dto.dataHora() == null ? agora : dto.dataHora());
+		pedido.setDataHora(agora);
 		pedido.setStatus(StatusPedido.ATIVO);
 		pedido.setRestaurante(restaurante);
 		pedido.setUsuario(autorPedido);
@@ -127,27 +127,22 @@ public class PedidoService {
 	@Transactional
 	public PedidoDTO.Response estornar(Long id, PedidoDTO.Estorno dto) {
 		Pedido pedido = carregarMutavel(id, true);
-		if (pedido.getStatus() == StatusPedido.PAGO) {
-			autorizacao.exigir(AuthorityFuncao.PEDIDO_ESTORNAR_PAGO);
-		} else {
-			autorizacao.exigir(AuthorityFuncao.PEDIDO_ESTORNAR);
+		if (pedido.getStatus() != StatusPedido.PAGO) {
+			throw new RegraDeNegocioException("Só é possível estornar pedido pago");
 		}
-		StatusPedido anterior = pedido.getStatus();
+		autorizacao.exigir(AuthorityFuncao.PEDIDO_ESTORNAR_PAGO);
 		String antes = auditoria.json(java.util.Map.of(
-				"status", anterior.name(),
+				"status", StatusPedido.PAGO.name(),
 				"valor", AuditoriaFinanceiraService.valor(pedido)));
 		pedido.setStatus(StatusPedido.ESTORNADO);
 		pedido.setMotivoEstorno(dto.motivo().trim());
 		pedido.setDataHoraEstorno(Instant.now());
 		pedido.setAutorEstorno(escopo.autor());
 		Pedido salvo = pedidoRepository.save(pedido);
-		OperacaoAuditoria operacao = anterior == StatusPedido.PAGO
-				? OperacaoAuditoria.ESTORNO_PAGO
-				: OperacaoAuditoria.ESTORNO_ATIVO;
 		auditoria.registrar(
 				restauranteId(salvo),
 				escopo.usuario(),
-				operacao,
+				OperacaoAuditoria.ESTORNO_PAGO,
 				salvo.getId(),
 				antes,
 				auditoria.json(java.util.Map.of(
@@ -187,7 +182,7 @@ public class PedidoService {
 		Pedido pedido = carregarMutavel(id, false);
 		autorizacao.exigir(AuthorityFuncao.PEDIDO_EDITAR);
 		Instant agora = Instant.now();
-		RegrasPedido.validarVenda(null, dto.mesa(), dto.nomeCliente(), dto.itens(), agora);
+		RegrasPedido.validarVenda(dto.mesa(), dto.nomeCliente(), dto.itens());
 		Map<Long, Integer> quantidades = agrupar(dto.itens());
 		String descricao = descrever(pedido, dto.mesa(), dto.nomeCliente().trim(), quantidades);
 		Map<Long, PrecoGravado> anteriores = precos(pedido);

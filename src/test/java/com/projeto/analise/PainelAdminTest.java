@@ -49,6 +49,9 @@ class PainelAdminTest {
 		assertEquals(new BigDecimal("75.00"), kpi(painel, "ticket").valor());
 		assertEquals("Sem período anterior", kpi(painel, "faturamento").variacao().texto());
 		assertEquals("1 de 1 ativos", kpi(painel, "restaurantes").texto());
+		assertEquals(new BigDecimal("150.00"), painel.restaurantes().get(0).faturamento());
+		assertEquals(new BigDecimal("40.00"), painel.restaurantes().get(0).custoBruto());
+		assertEquals(new BigDecimal("60.00"), painel.restaurantes().get(0).lucroBruto());
 	}
 
 	@Test
@@ -125,8 +128,21 @@ class PainelAdminTest {
 				.toList();
 		assertEquals(1, parados.size());
 		assertTrue(parados.get(0).texto().contains("Alfa e Beta"));
+		assertEquals(7, painel.diasSemVenda());
 		assertEquals(List.of("Alfa", "Beta"), kpi(painel, "restaurantes").detalhes());
 		assertTrue(kpi(painel, "restaurantes").atencao());
+	}
+
+	@Test
+	void diasSemVendaConfiguravelAlteraTextoDoAlerta() {
+		Restaurante alfa = restaurante(1L, "Alfa");
+		PainelAdminDTO.Response painel = PainelAdmin.montar(
+				List.of(alfa), List.of(), List.of(), List.of(), List.of(),
+				true, DE, ATE, null, null,
+				LimitesPainelAdmin.padrao().comDiasSemVenda(2));
+
+		assertEquals(2, painel.diasSemVenda());
+		assertTrue(painel.alertas().stream().anyMatch(alerta -> alerta.texto().contains("últimos 2 dias")));
 	}
 
 	private static PainelAdminDTO.Kpi kpi(PainelAdminDTO.Response painel, String codigo) {

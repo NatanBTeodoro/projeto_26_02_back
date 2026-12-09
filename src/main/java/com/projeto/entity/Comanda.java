@@ -45,6 +45,9 @@ public class Comanda {
 	@Column(name = "criada_em", nullable = false)
 	private Instant criadaEm;
 
+	@Column(name = "fechada_em")
+	private Instant fechadaEm;
+
 	@Column(nullable = false)
 	private boolean aberta = true;
 }

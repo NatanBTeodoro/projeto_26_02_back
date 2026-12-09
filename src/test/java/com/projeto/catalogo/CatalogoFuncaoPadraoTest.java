@@ -20,16 +20,16 @@ class CatalogoFuncaoPadraoTest {
 		assertFalse(ti.contains(AuthorityFuncao.RECLAMACAO_LER));
 
 		var admin = CatalogoFuncaoPadrao.doPerfil(Perfil.ADMINISTRADOR);
-		assertEquals(24, admin.size());
+		assertEquals(23, admin.size());
 		assertTrue(admin.contains(AuthorityFuncao.EQUIPE_GESTOR_GERIR));
 		assertTrue(admin.contains(AuthorityFuncao.CATALOGO_FUNCOES_GERIR));
 		assertTrue(admin.contains(AuthorityFuncao.AUDITORIA_VER));
 		assertTrue(admin.contains(AuthorityFuncao.COMANDA_LER));
-		assertTrue(admin.contains(AuthorityFuncao.PEDIDO_ESTORNAR));
+		assertTrue(admin.contains(AuthorityFuncao.PEDIDO_ESTORNAR_PAGO));
 		assertFalse(admin.contains(AuthorityFuncao.PLATAFORMA_TI_GERIR));
 
 		var gestor = CatalogoFuncaoPadrao.doPerfil(Perfil.GESTOR);
-		assertEquals(21, gestor.size());
+		assertEquals(20, gestor.size());
 		assertTrue(gestor.contains(AuthorityFuncao.EQUIPE_USUARIO_GERIR));
 		assertTrue(gestor.contains(AuthorityFuncao.EQUIPE_FUNCAO_ATRIBUIR));
 		assertTrue(gestor.contains(AuthorityFuncao.PEDIDO_ESTORNAR_PAGO));
@@ -51,8 +51,8 @@ class CatalogoFuncaoPadraoTest {
 	}
 
 	@Test
-	void catalogoAtribuivelTemVinteESeisAuthorities() {
-		assertEquals(26, CatalogoFuncaoPadrao.tamanhoDoCatalogo());
+	void catalogoAtribuivelTemVinteECincoAuthorities() {
+		assertEquals(25, CatalogoFuncaoPadrao.tamanhoDoCatalogo());
 		for (AuthorityFuncao authority : AuthorityFuncao.values()) {
 			String nome = authority.name();
 			assertFalse(ReducaoCatalogo.removida(nome), nome);

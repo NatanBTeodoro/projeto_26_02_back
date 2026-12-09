@@ -77,9 +77,8 @@ class CargoRedeServiceTest {
 	@Test
 	void caixaNaoEstornaPedidoPagoESupervisorEstorna() {
 		var caixa = CargosPadrao.porNome("Caixa");
-		assertFalse(caixa.authorities().contains(AuthorityFuncao.PEDIDO_ESTORNAR_PAGO));
 		assertTrue(caixa.authorities().contains(AuthorityFuncao.COMANDA_FECHAR));
-		assertTrue(caixa.authorities().contains(AuthorityFuncao.PEDIDO_ESTORNAR));
+		assertFalse(caixa.authorities().contains(AuthorityFuncao.PEDIDO_ESTORNAR_PAGO));
 		assertTrue(CargosPadrao.porNome("Supervisor").authorities().contains(AuthorityFuncao.PEDIDO_ESTORNAR_PAGO));
 		assertEquals(6, CargosPadrao.todos().size());
 	}
@@ -116,8 +115,8 @@ class CargoRedeServiceTest {
 
 		service.conceder(admin, salao, 9L, 7L);
 
-		verify(doRestaurante, org.mockito.Mockito.times(8)).save(org.mockito.ArgumentMatchers.argThat(linha ->
+		verify(doRestaurante, org.mockito.Mockito.times(7)).save(org.mockito.ArgumentMatchers.argThat(linha ->
 				Long.valueOf(7L).equals(linha.getCargoOrigemId())));
-		verify(auditoria, org.mockito.Mockito.times(8)).save(any());
+		verify(auditoria, org.mockito.Mockito.times(7)).save(any());
 	}
 }

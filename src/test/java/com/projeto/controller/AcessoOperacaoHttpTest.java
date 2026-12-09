@@ -107,7 +107,6 @@ class AcessoOperacaoHttpTest {
 	@WithMockUser(authorities = {
 			"ROLE_GESTOR",
 			"FUNCAO_COMANDA_FECHAR",
-			"FUNCAO_PEDIDO_ESTORNAR",
 			"FUNCAO_PEDIDO_ESTORNAR_PAGO",
 			"FUNCAO_PEDIDO_CANCELAR"
 	})
@@ -125,14 +124,13 @@ class AcessoOperacaoHttpTest {
 	@WithMockUser(authorities = {
 			"ROLE_USUARIO",
 			"FUNCAO_COMANDA_FECHAR",
-			"FUNCAO_PEDIDO_ESTORNAR",
 			"FUNCAO_PEDIDO_CANCELAR"
 	})
 	void usuarioComCargoCaixaPassaDoFiltroFinanceiro() throws Exception {
 		mockMvc.perform(post("/api/comandas/1/fechar")).andExpect(status().isOk());
 		mockMvc.perform(post("/api/pedidos/1/estorno")
 				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"motivo\":\"x\"}")).andExpect(status().isOk());
+				.content("{\"motivo\":\"x\"}")).andExpect(status().isForbidden());
 		mockMvc.perform(post("/api/pedidos/1/cancelamento")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"motivo\":\"x\"}")).andExpect(status().isOk());

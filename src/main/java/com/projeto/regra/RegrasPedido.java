@@ -1,6 +1,5 @@
 package com.projeto.regra;
 
-import java.time.Instant;
 import java.util.List;
 
 import com.projeto.dto.PedidoDTO;
@@ -11,7 +10,7 @@ public final class RegrasPedido {
 	private RegrasPedido() {
 	}
 
-	public static void validar(Instant dataHora, List<PedidoDTO.ItemCreate> itens, Instant agora) {
+	public static void validar(List<PedidoDTO.ItemCreate> itens) {
 		if (itens == null || itens.isEmpty()) {
 			throw new RegraDeNegocioException("O pedido precisa de ao menos um item");
 		}
@@ -20,18 +19,13 @@ public final class RegrasPedido {
 				throw new RegraDeNegocioException("A quantidade precisa ser maior que zero");
 			}
 		}
-		if (dataHora != null && dataHora.isAfter(agora.plusSeconds(120))) {
-			throw new RegraDeNegocioException("A data do pedido não pode ser futura");
-		}
 	}
 
 	public static void validarVenda(
-			Instant dataHora,
 			Integer mesa,
 			String nomeCliente,
-			List<PedidoDTO.ItemCreate> itens,
-			Instant agora) {
-		validar(dataHora, itens, agora);
+			List<PedidoDTO.ItemCreate> itens) {
+		validar(itens);
 		if (mesa == null || mesa < 1) {
 			throw new RegraDeNegocioException("Informe o número da mesa");
 		}

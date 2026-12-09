@@ -81,12 +81,14 @@ CREATE TABLE IF NOT EXISTS comanda (
     mesa INTEGER,
     nome_cliente VARCHAR(120),
     criada_em TIMESTAMPTZ NOT NULL,
+    fechada_em TIMESTAMPTZ,
     aberta BOOLEAN NOT NULL DEFAULT TRUE
 );
 
 ALTER TABLE comanda ADD COLUMN IF NOT EXISTS numero INTEGER;
 ALTER TABLE comanda ADD COLUMN IF NOT EXISTS mesa INTEGER;
 ALTER TABLE comanda ADD COLUMN IF NOT EXISTS nome_cliente VARCHAR(120);
+ALTER TABLE comanda ADD COLUMN IF NOT EXISTS fechada_em TIMESTAMPTZ;
 
 UPDATE comanda c
 SET numero = sub.n
@@ -262,9 +264,11 @@ AND NOT EXISTS (
     SELECT 1 FROM usuario_restaurante_funcao b
     WHERE b.usuario_id = a.usuario_id AND b.restaurante_id = a.restaurante_id AND b.authority = 'PEDIDO_LER'
 );
-UPDATE usuario_restaurante_funcao SET authority = 'PEDIDO_ESTORNAR' WHERE authority = 'PEDIDO_ESTORNAR_ATIVO';
 DELETE FROM usuario_restaurante_funcao
-WHERE authority IN ('COMANDA_LER_PROPRIA', 'COMANDA_LER_UNIDADE', 'COMANDA_ABRIR_PROPRIA', 'COMANDA_ABRIR_UNIDADE', 'PEDIDO_LER_PROPRIO', 'PEDIDO_LER_UNIDADE');
+WHERE authority IN (
+    'COMANDA_LER_PROPRIA', 'COMANDA_LER_UNIDADE', 'COMANDA_ABRIR_PROPRIA', 'COMANDA_ABRIR_UNIDADE',
+    'PEDIDO_LER_PROPRIO', 'PEDIDO_LER_UNIDADE', 'PEDIDO_ESTORNAR', 'PEDIDO_ESTORNAR_ATIVO'
+);
 
 DELETE FROM usuario_funcao_global a
 USING usuario_funcao_global b
@@ -296,9 +300,11 @@ AND NOT EXISTS (
     SELECT 1 FROM usuario_funcao_global b
     WHERE b.usuario_id = a.usuario_id AND b.authority = 'PEDIDO_LER'
 );
-UPDATE usuario_funcao_global SET authority = 'PEDIDO_ESTORNAR' WHERE authority = 'PEDIDO_ESTORNAR_ATIVO';
 DELETE FROM usuario_funcao_global
-WHERE authority IN ('COMANDA_LER_PROPRIA', 'COMANDA_LER_UNIDADE', 'COMANDA_ABRIR_PROPRIA', 'COMANDA_ABRIR_UNIDADE', 'PEDIDO_LER_PROPRIO', 'PEDIDO_LER_UNIDADE');
+WHERE authority IN (
+    'COMANDA_LER_PROPRIA', 'COMANDA_LER_UNIDADE', 'COMANDA_ABRIR_PROPRIA', 'COMANDA_ABRIR_UNIDADE',
+    'PEDIDO_LER_PROPRIO', 'PEDIDO_LER_UNIDADE', 'PEDIDO_ESTORNAR', 'PEDIDO_ESTORNAR_ATIVO'
+);
 
 DELETE FROM funcao_rede a
 USING funcao_rede b
@@ -318,9 +324,13 @@ AND NOT EXISTS (SELECT 1 FROM funcao_rede b WHERE b.admin_id = a.admin_id AND b.
 UPDATE funcao_rede a SET authority = 'PEDIDO_LER'
 WHERE a.authority IN ('PEDIDO_LER_PROPRIO', 'PEDIDO_LER_UNIDADE')
 AND NOT EXISTS (SELECT 1 FROM funcao_rede b WHERE b.admin_id = a.admin_id AND b.authority = 'PEDIDO_LER');
-UPDATE funcao_rede SET authority = 'PEDIDO_ESTORNAR' WHERE authority = 'PEDIDO_ESTORNAR_ATIVO';
 DELETE FROM funcao_rede
-WHERE authority IN ('COMANDA_LER_PROPRIA', 'COMANDA_LER_UNIDADE', 'COMANDA_ABRIR_PROPRIA', 'COMANDA_ABRIR_UNIDADE', 'PEDIDO_LER_PROPRIO', 'PEDIDO_LER_UNIDADE');
+WHERE authority IN (
+    'COMANDA_LER_PROPRIA', 'COMANDA_LER_UNIDADE', 'COMANDA_ABRIR_PROPRIA', 'COMANDA_ABRIR_UNIDADE',
+    'PEDIDO_LER_PROPRIO', 'PEDIDO_LER_UNIDADE', 'PEDIDO_ESTORNAR', 'PEDIDO_ESTORNAR_ATIVO'
+);
+DELETE FROM cargo_rede_authority
+WHERE authority IN ('PEDIDO_ESTORNAR', 'PEDIDO_ESTORNAR_ATIVO');
 
 INSERT INTO auditoria_permissao (data_hora, autor_id, alvo_id, restaurante_id, authority, acao)
 SELECT CURRENT_TIMESTAMP, NULL, f.usuario_id, f.restaurante_id, f.authority, 'MIGRACAO_REDUCAO'
@@ -385,7 +395,6 @@ JOIN (VALUES
     ('PEDIDO_LANCAR'),
     ('PEDIDO_EDITAR'),
     ('PEDIDO_CANCELAR'),
-    ('PEDIDO_ESTORNAR'),
     ('PEDIDO_ESTORNAR_PAGO'),
     ('ANALISE_VER_OPERACIONAL'),
     ('ANALISE_VER_FINANCEIRO'),
@@ -417,7 +426,6 @@ JOIN (VALUES
     ('PEDIDO_LANCAR'),
     ('PEDIDO_EDITAR'),
     ('PEDIDO_CANCELAR'),
-    ('PEDIDO_ESTORNAR'),
     ('PEDIDO_ESTORNAR_PAGO'),
     ('ANALISE_VER_OPERACIONAL'),
     ('ANALISE_VER_FINANCEIRO'),
@@ -462,6 +470,29 @@ CREATE TABLE IF NOT EXISTS cargo_rede_authority (
     authority VARCHAR(40) NOT NULL,
     CONSTRAINT uk_cargo_rede_authority UNIQUE (cargo_rede_id, authority)
 );
+
+CREATE TABLE IF NOT EXISTS painel_admin_limites (
+    id BIGSERIAL PRIMARY KEY,
+    admin_id BIGINT NOT NULL REFERENCES usuario (id) ON DELETE CASCADE,
+    dias_sem_venda INTEGER NOT NULL DEFAULT 7,
+    min_produtos INTEGER NOT NULL DEFAULT 5,
+    min_pedidos INTEGER NOT NULL DEFAULT 10,
+    dependencia_atencao NUMERIC(5, 2) NOT NULL DEFAULT 50,
+    dependencia_critico NUMERIC(5, 2) NOT NULL DEFAULT 70,
+    queda_atencao NUMERIC(5, 2) NOT NULL DEFAULT 20,
+    queda_critico NUMERIC(5, 2) NOT NULL DEFAULT 40,
+    dados_incompletos NUMERIC(5, 2) NOT NULL DEFAULT 30,
+    CONSTRAINT uk_painel_admin_limites UNIQUE (admin_id),
+    CONSTRAINT ck_painel_admin_limites_dias CHECK (dias_sem_venda BETWEEN 1 AND 90)
+);
+
+ALTER TABLE painel_admin_limites ADD COLUMN IF NOT EXISTS min_produtos INTEGER NOT NULL DEFAULT 5;
+ALTER TABLE painel_admin_limites ADD COLUMN IF NOT EXISTS min_pedidos INTEGER NOT NULL DEFAULT 10;
+ALTER TABLE painel_admin_limites ADD COLUMN IF NOT EXISTS dependencia_atencao NUMERIC(5, 2) NOT NULL DEFAULT 50;
+ALTER TABLE painel_admin_limites ADD COLUMN IF NOT EXISTS dependencia_critico NUMERIC(5, 2) NOT NULL DEFAULT 70;
+ALTER TABLE painel_admin_limites ADD COLUMN IF NOT EXISTS queda_atencao NUMERIC(5, 2) NOT NULL DEFAULT 20;
+ALTER TABLE painel_admin_limites ADD COLUMN IF NOT EXISTS queda_critico NUMERIC(5, 2) NOT NULL DEFAULT 40;
+ALTER TABLE painel_admin_limites ADD COLUMN IF NOT EXISTS dados_incompletos NUMERIC(5, 2) NOT NULL DEFAULT 30;
 
 ALTER TABLE usuario_restaurante_funcao ADD COLUMN IF NOT EXISTS cargo_origem_id BIGINT;
 ALTER TABLE usuario_funcao_global ADD COLUMN IF NOT EXISTS cargo_origem_id BIGINT;
