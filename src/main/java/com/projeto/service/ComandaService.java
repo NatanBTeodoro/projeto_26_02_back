@@ -58,12 +58,12 @@ public class ComandaService {
 	}
 
 	public List<ComandaDTO.Response> listar(Long usuarioId, boolean abertas) {
-		autorizacao.exigir(AuthorityFuncao.COMANDA_LER);
 		if (abertas) {
 			autorizacao.exigir(AuthorityFuncao.COMANDA_FECHAR);
 			Restaurante restaurante = escopo.restauranteDoContexto();
 			return responder(comandaRepository.findByRestauranteIdAndAbertaTrue(restaurante.getId()));
 		}
+		autorizacao.exigir(AuthorityFuncao.COMANDA_LER);
 		if (!EscopoVinculo.deUnidade(escopo.usuario().getPerfil())) {
 			Usuario atual = escopo.usuario();
 			return responder(comandaRepository.findByUsuarioIdOrderByIdDesc(atual.getId()));
